@@ -60,7 +60,7 @@ app.get('/exchange_token', async (req, res) => {
     const insertQuery = 'INSERT INTO authorized_users (name, access_token) VALUES ($1, $2)';
     await pool.query(insertQuery, [userName, accessToken]);
 
-    res.send('Authorization successful! Access token received.');
+    res.redirect('/?success=true');
   } catch (error) {
     console.error(error);
     res.status(500).send('Error exchanging token');
