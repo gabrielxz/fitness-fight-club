@@ -1,5 +1,6 @@
 const express = require('express');
 const axios = require('axios');
+const { Pool } = require('pg');
 const app = express();
 
 // Use the Heroku-assigned port, or 3000 locally
@@ -11,10 +12,33 @@ app.set('view engine', 'ejs');
 // Serve static files from the "public" folder
 app.use(express.static('public'));
 
+// Create a new Pool instance to connect to the database
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: {
+    rejectUnauthorized: false
+  }
+});
+
+// Test the database connection
+pool.query('SELECT NOW()', (err, res) => {
+  if (err) {
+    console.error('Error connecting to the database:', err);
+  } else {
+    console.log('Database connected successfully:', res.rows[0]);
+  }
+});
+
 // Home page route
-app.get('/', (req, res) => {
-  // Render the index.ejs file
-  res.render('index');
+app.get('/', async (req, res) => {
+  try {
+    const result = await pool.query('SELECT name FROM authorized_users');
+    const authorizedUsers = result.rows;
+    res.render('index', { authorizedUsers });
+  } catch (error) {
+    console.error('Error fetching authorized users:', error);
+    res.status(500).send('Error fetching authorized users');
+  }
 });
 
 // OAuth callback route
@@ -23,15 +47,19 @@ app.get('/exchange_token', async (req, res) => {
 
   try {
     const response = await axios.post('https://www.strava.com/oauth/token', {
-      client_id: process.env.CLIENT_ID || '136705', // Use env variables for safety
-      client_secret: process.env.CLIENT_SECRET || 'd8bb19bd5533a9362cdf222d0b8cfd1e11786c88', // Use env variables
+      client_id: process.env.CLIENT_ID,
+      client_secret: process.env.CLIENT_SECRET,
       code: code,
       grant_type: 'authorization_code'
     });
 
     const accessToken = response.data.access_token;
+    const userName = `${response.data.athlete.firstname} ${response.data.athlete.lastname}`;
 
-    // Save access token in a database or session (simplified for now)
+    // Store user data in the database
+    const insertQuery = 'INSERT INTO authorized_users (name, access_token) VALUES ($1, $2)';
+    await pool.query(insertQuery, [userName, accessToken]);
+
     res.send('Authorization successful! Access token received.');
   } catch (error) {
     console.error(error);
