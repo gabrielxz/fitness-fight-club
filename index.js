@@ -32,7 +32,7 @@ pool.query('SELECT NOW()', (err, res) => {
 // Home page route
 app.get('/', async (req, res) => {
   try {
-    const result = await pool.query('SELECT name FROM authorized_users');
+    const result = await pool.query('SELECT DISTINCT name FROM authorized_users');
     const authorizedUsers = result.rows;
     res.render('index', { authorizedUsers });
   } catch (error) {
@@ -57,8 +57,14 @@ app.get('/exchange_token', async (req, res) => {
     const userName = `${response.data.athlete.firstname} ${response.data.athlete.lastname}`;
 
     // Store user data in the database
-    const insertQuery = 'INSERT INTO authorized_users (name, access_token) VALUES ($1, $2)';
-    await pool.query(insertQuery, [userName, accessToken]);
+    // Check if the user already exists in the database
+    const checkUserQuery = 'SELECT * FROM authorized_users WHERE name = $1';
+    const checkUserResult = await pool.query(checkUserQuery, [userName]);
+
+    if (checkUserResult.rows.length === 0) {
+      const insertQuery = 'INSERT INTO authorized_users (name, access_token) VALUES ($1, $2)';
+      await pool.query(insertQuery, [userName, accessToken]);
+    }
 
     res.redirect('/?success=true');
   } catch (error) {
