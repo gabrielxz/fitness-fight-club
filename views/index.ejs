@@ -17,7 +17,7 @@
   <ul>
     <% if (authorizedUsers && authorizedUsers.length > 0) { %>
       <% authorizedUsers.forEach(function(user) { %>
-        <li><%= user.name %></li>
+        <li><%= user.name %> - Total Exercise Time: <%= user.totalDuration %> hours</li>
       <% }); %>
     <% } else { %>
       <li>No users have authorized yet.</li>

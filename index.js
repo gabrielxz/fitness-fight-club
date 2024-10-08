@@ -32,8 +32,24 @@ pool.query('SELECT NOW()', (err, res) => {
 // Home page route
 app.get('/', async (req, res) => {
   try {
-    const result = await pool.query('SELECT DISTINCT name FROM authorized_users');
-    const authorizedUsers = result.rows;
+    const result = await pool.query('SELECT DISTINCT name, access_token FROM authorized_users');
+    const authorizedUsers = await Promise.all(result.rows.map(async (user) => {
+      try {
+        const activitiesResponse = await axios.get('https://www.strava.com/api/v3/athlete/activities', {
+          headers: {
+            Authorization: `Bearer ${user.access_token}`
+          },
+          params: {
+            after: new Date('2024-10-07').getTime() / 1000
+          }
+        });
+        const totalDuration = activitiesResponse.data.reduce((sum, activity) => sum + activity.moving_time, 0);
+        return { name: user.name, totalDuration: (totalDuration / 3600).toFixed(2) }; // Total duration in hours
+      } catch (error) {
+        console.error(`Error fetching activities for user ${user.name}:`, error);
+        return { name: user.name, totalDuration: 'Error' };
+      }
+    }));
     res.render('index', { authorizedUsers });
   } catch (error) {
     console.error('Error fetching authorized users:', error);
@@ -61,6 +77,7 @@ app.get('/exchange_token', async (req, res) => {
     const checkUserQuery = 'SELECT * FROM authorized_users WHERE name = $1';
     const checkUserResult = await pool.query(checkUserQuery, [userName]);
 
+    
     if (checkUserResult.rows.length === 0) {
       const insertQuery = 'INSERT INTO authorized_users (name, access_token) VALUES ($1, $2)';
       await pool.query(insertQuery, [userName, accessToken]);
