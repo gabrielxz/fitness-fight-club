@@ -13,7 +13,8 @@ app.use(express.static('public'));
 
 // Home page route
 app.get('/', (req, res) => {
-  res.send('Hello from Strava Club App');
+  // Render the index.ejs file
+  res.render('index');
 });
 
 // OAuth callback route
@@ -22,8 +23,8 @@ app.get('/exchange_token', async (req, res) => {
 
   try {
     const response = await axios.post('https://www.strava.com/oauth/token', {
-      client_id: '136705', // Replace with your Strava client ID
-      client_secret: 'd8bb19bd5533a9362cdf222d0b8cfd1e11786c88', // Replace with your Strava client secret
+      client_id: process.env.CLIENT_ID || '136705', // Use env variables for safety
+      client_secret: process.env.CLIENT_SECRET || 'd8bb19bd5533a9362cdf222d0b8cfd1e11786c88', // Use env variables
       code: code,
       grant_type: 'authorization_code'
     });
@@ -38,6 +39,7 @@ app.get('/exchange_token', async (req, res) => {
   }
 });
 
+// Start the server on the specified port
 app.listen(PORT, () => {
   console.log(`Server started on http://localhost:${PORT}`);
 });
