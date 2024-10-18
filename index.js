@@ -32,9 +32,28 @@ pool.query('SELECT NOW()', (err, res) => {
 // Home page route
 app.get('/', async (req, res) => {
   try {
-    const result = await pool.query('SELECT DISTINCT name, access_token FROM authorized_users');
+    const result = await pool.query('SELECT DISTINCT name, access_token, refresh_token, expires_at FROM authorized_users');
     const authorizedUsers = await Promise.all(result.rows.map(async (user) => {
       try {
+        // Check if the access token is expired
+        if (user.expires_at < Date.now() / 1000) {
+          // Refresh the access token
+          const refreshResponse = await axios.post('https://www.strava.com/oauth/token', {
+            client_id: process.env.CLIENT_ID,
+            client_secret: process.env.CLIENT_SECRET,
+            grant_type: 'refresh_token',
+            refresh_token: user.refresh_token
+          });
+
+          user.access_token = refreshResponse.data.access_token;
+          user.refresh_token = refreshResponse.data.refresh_token;
+          user.expires_at = refreshResponse.data.expires_at;
+
+          // Update the database with the new tokens
+          const updateQuery = 'UPDATE authorized_users SET access_token = $1, refresh_token = $2, expires_at = $3 WHERE name = $4';
+          await pool.query(updateQuery, [user.access_token, user.refresh_token, user.expires_at, user.name]);
+        }
+
         const activitiesResponse = await axios.get('https://www.strava.com/api/v3/athlete/activities', {
           headers: {
             Authorization: `Bearer ${user.access_token}`
@@ -46,7 +65,7 @@ app.get('/', async (req, res) => {
         const totalDuration = activitiesResponse.data.reduce((sum, activity) => sum + activity.moving_time, 0);
         return { name: user.name, totalDuration: (totalDuration / 3600).toFixed(2) }; // Total duration in hours
       } catch (error) {
-        console.error(`Error fetching activities for user ${user.name}:`, error);
+        console.error(`Error fetching activities for user ${user.name}:`, error.response ? error.response.data : error.message);
         return { name: user.name, totalDuration: 'Error' };
       }
     }));
@@ -70,17 +89,20 @@ app.get('/exchange_token', async (req, res) => {
     });
 
     const accessToken = response.data.access_token;
+    const refreshToken = response.data.refresh_token; // Get refresh token
+    const expiresAt = response.data.expires_at; // Expiry time in Unix timestamp
     const userName = `${response.data.athlete.firstname} ${response.data.athlete.lastname}`;
 
     // Store user data in the database
-    // Check if the user already exists in the database
     const checkUserQuery = 'SELECT * FROM authorized_users WHERE name = $1';
     const checkUserResult = await pool.query(checkUserQuery, [userName]);
 
-    
     if (checkUserResult.rows.length === 0) {
-      const insertQuery = 'INSERT INTO authorized_users (name, access_token) VALUES ($1, $2)';
-      await pool.query(insertQuery, [userName, accessToken]);
+      const insertQuery = 'INSERT INTO authorized_users (name, access_token, refresh_token, expires_at) VALUES ($1, $2, $3, $4)';
+      await pool.query(insertQuery, [userName, accessToken, refreshToken, expiresAt]);
+    } else {
+      const updateQuery = 'UPDATE authorized_users SET access_token = $1, refresh_token = $2, expires_at = $3 WHERE name = $4';
+      await pool.query(updateQuery, [accessToken, refreshToken, expiresAt, userName]);
     }
 
     res.redirect('/?success=true');
