@@ -66,7 +66,7 @@ app.get('/', async (req, res) => {
         return { name: user.name, totalDuration: (totalDuration / 3600).toFixed(2) }; // Total duration in hours
       } catch (error) {
         console.error(`Error fetching activities for user ${user.name}:`, error.response ? error.response.data : error.message);
-        return { name: user.name, totalDuration: 'Error' };
+        return { name: user.name, totalDuration: '0' }; // Set to 0 if there is an error
       }
     }));
     res.render('index', { authorizedUsers });
