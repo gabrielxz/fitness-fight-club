@@ -94,9 +94,9 @@ app.get('/', async (req, res) => {
         return sum + (member ? parseFloat(member.totalDuration) : 0);
       }, 0);
       return { name: team.name, totalDuration: totalDuration.toFixed(2) };
-    });
+    }).sort((a, b) => b.totalDuration - a.totalDuration);
 
-    res.render('index', { teamTotals });
+    res.render('index', { teamTotals, authorizedUsers });
   } catch (error) {
     console.error('Error fetching authorized users:', error);
     res.status(500).send('Error fetching authorized users');

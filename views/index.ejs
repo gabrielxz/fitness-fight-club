@@ -5,6 +5,26 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="stylesheet" href="/css/styles.css">
   <title>Strava Club App</title>
+  <style>
+    .grid-container {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      max-width: 600px;
+      margin: auto;
+    }
+    .grid-item {
+      background-color: #f0f0f0;
+      padding: 10px;
+      border-radius: 5px;
+      text-align: center;
+    }
+    .small-text {
+      font-size: 0.8em;
+      text-align: center;
+      margin-top: 20px;
+    }
+  </style>
 </head>
 <body>
   <h1>Welcome to Fitness Fight Club! <img src="/images/powered-by-strava.png" alt="Powered by Strava" style="height: 24px;"></h1>
@@ -14,15 +34,27 @@
   </a>
 
   <h2>Team Totals</h2>
-  <ul>
+  <div class="grid-container">
     <% if (teamTotals && teamTotals.length > 0) { %>
       <% teamTotals.forEach(function(team) { %>
-        <li><%= team.name %> - Total Exercise Time: <%= team.totalDuration %> hours</li>
+        <div class="grid-item">
+          <strong><%= team.name %></strong><br>
+          Total Exercise Time: <%= team.totalDuration %> hours
+        </div>
       <% }); %>
     <% } else { %>
-      <li>No teams have exercise data yet.</li>
+      <div class="grid-item">No teams have exercise data yet.</div>
     <% } %>
-  </ul>
+  </div>
+
+  <div class="small-text">
+    <h3>Authorized Users:</h3>
+    <ul>
+      <% authorizedUsers.forEach(function(user) { %>
+        <li><%= user.name %></li>
+      <% }); %>
+    </ul>
+  </div>
 
   <% if (typeof success !== 'undefined' && success) { %>
     <script>
