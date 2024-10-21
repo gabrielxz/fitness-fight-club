@@ -65,11 +65,38 @@ app.get('/', async (req, res) => {
         const totalDuration = activitiesResponse.data.reduce((sum, activity) => sum + activity.moving_time, 0);
         return { name: user.name, totalDuration: (totalDuration / 3600).toFixed(2) }; // Total duration in hours
       } catch (error) {
-        console.error(`Error fetching activities for user ${user.name}:`, error.response ? error.response.data : error.message);
+        if (error.response && error.response.data && error.response.data.errors) {
+          const errorCode = error.response.data.errors[0].code;
+          if (errorCode === 'invalid' && error.response.data.errors[0].field === 'refresh_token') {
+            console.error(`Refresh token invalid for user ${user.name}. User needs to reauthorize.`);
+          } else {
+            console.error(`Error fetching activities for user ${user.name}:`, error.response.data);
+          }
+        } else {
+          console.error(`Error fetching activities for user ${user.name}:`, error.message);
+        }
         return { name: user.name, totalDuration: '0' }; // Set to 0 if there is an error
       }
     }));
-    res.render('index', { authorizedUsers });
+
+    // Calculate team totals
+    const teams = [
+      { name: 'Amy & Anahita', members: ['Amy Greene', 'Anahita Modaresi'] },
+      { name: 'Carrie & Ami', members: ['Carri Hilliard', 'Ami Ballo'] },
+      { name: 'Brian & Daniel', members: ['Brian Clonaris', 'Daniel Perlmutter'] },
+      { name: 'Shirin & Richard', members: ['Shirin Modaresi', 'Richard Harris'] },
+      { name: 'Samantha & Keanu', members: ['Samantha Perlmutter'] }
+    ];
+
+    const teamTotals = teams.map(team => {
+      const totalDuration = team.members.reduce((sum, memberName) => {
+        const member = authorizedUsers.find(user => user.name === memberName);
+        return sum + (member ? parseFloat(member.totalDuration) : 0);
+      }, 0);
+      return { name: team.name, totalDuration: totalDuration.toFixed(2) };
+    });
+
+    res.render('index', { teamTotals });
   } catch (error) {
     console.error('Error fetching authorized users:', error);
     res.status(500).send('Error fetching authorized users');

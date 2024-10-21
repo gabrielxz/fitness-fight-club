@@ -13,20 +13,21 @@
     <img src="/images/connect-with-strava.png" alt="Connect with Strava" style="height: 48px;">
   </a>
 
-  <h2>Authorized Users</h2>
+  <h2>Team Totals</h2>
   <ul>
-    <% if (authorizedUsers && authorizedUsers.length > 0) { %>
-      <% authorizedUsers.forEach(function(user) { %>
-        <li><%= user.name %> - Total Exercise Time: <%= user.totalDuration %> hours (<a href="https://www.strava.com/athletes/<%= user.id %>" target="_blank" style="color: #FC4C02;">View on Strava</a>)</li>
+    <% if (teamTotals && teamTotals.length > 0) { %>
+      <% teamTotals.forEach(function(team) { %>
+        <li><%= team.name %> - Total Exercise Time: <%= team.totalDuration %> hours</li>
       <% }); %>
     <% } else { %>
-      <li>No users have authorized yet.</li>
+      <li>No teams have exercise data yet.</li>
     <% } %>
   </ul>
-<% if (typeof success !== 'undefined' && success) { %>
-  <script>
-    alert('Authorization successful!');
-  </script>
-<% } %>
+
+  <% if (typeof success !== 'undefined' && success) { %>
+    <script>
+      alert('Authorization successful!');
+    </script>
+  <% } %>
 </body>
 </html>
