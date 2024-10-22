@@ -85,6 +85,7 @@ app.get('/', async (req, res) => {
       { name: 'Carrie & Ami', members: ['Carri Hilliard', 'Ami Ballo'] },
       { name: 'Brian & Daniel', members: ['Brian Clonaris', 'Daniel Perlmutter'] },
       { name: 'Shirin & Richard', members: ['Shirin Modaresi', 'Richard Harris'] },
+      { name: 'Fred', members: ['Onsilius Nobloc'] },
       { name: 'Samantha & Keanu', members: ['Samantha Perlmutter'] }
     ];
 
