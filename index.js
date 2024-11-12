@@ -58,8 +58,8 @@ app.get('/', async (req, res) => {
           console.log(`Token refreshed for ${user.name}`);
         }
 
-        // Calculate 'after' date for one week ago
-        const oneWeekAgo = Math.floor((Date.now() - 7 * 24 * 60 * 60 * 1000) / 1000);
+        // Use a fixed start date for fetching activities
+        const startDate = new Date('2024-10-07').getTime() / 1000;
 
         // Retrieve activity data with pagination
         let allActivities = [];
@@ -69,7 +69,7 @@ app.get('/', async (req, res) => {
         while (hasMoreActivities) {
           const activitiesResponse = await axios.get('https://www.strava.com/api/v3/athlete/activities', {
             headers: { Authorization: `Bearer ${user.access_token}` },
-            params: { after: oneWeekAgo, page: page, per_page: 30 }
+            params: { after: startDate, page: page, per_page: 30 }
           });
 
           allActivities = allActivities.concat(activitiesResponse.data);
