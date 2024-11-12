@@ -34,6 +34,8 @@ app.get('/', async (req, res) => {
   try {
     const result = await pool.query('SELECT DISTINCT name, access_token, refresh_token, expires_at FROM authorized_users');
     const authorizedUsers = await Promise.all(result.rows.map(async (user) => {
+        // Normalize spaces in name to prevent matching issues
+  user.name = user.name.replace(/\s+/g, ' ').trim();
       try {
         // Check if the access token is expired
         if (user.expires_at < Date.now() / 1000) {
@@ -99,6 +101,8 @@ app.get('/', async (req, res) => {
     const teamTotals = teams.map(team => {
       console.log(`Processing team: ${team.name}, members: ${team.members}`);
       const totalDuration = team.members.reduce((sum, memberName) => {
+        // Normalize spaces in team member names to match with authorizedUsers
+        memberName = memberName.replace(/\s+/g, ' ').trim();
         const member = authorizedUsers.find(user => user.name === memberName);
         if (member) {
           console.log(`Adding ${member.totalDuration} hours for ${member.name} to team ${team.name}`);
