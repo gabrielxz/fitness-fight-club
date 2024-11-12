@@ -54,6 +54,7 @@ app.get('/', async (req, res) => {
           await pool.query(updateQuery, [user.access_token, user.refresh_token, user.expires_at, user.name]);
         }
 
+        // Retrieve activity data
         const activitiesResponse = await axios.get('https://www.strava.com/api/v3/athlete/activities', {
           headers: {
             Authorization: `Bearer ${user.access_token}`
@@ -62,6 +63,11 @@ app.get('/', async (req, res) => {
             after: new Date('2024-10-07').getTime() / 1000
           }
         });
+
+        // Log the activity data for debugging
+        console.log(`Activities for ${user.name}:`, activitiesResponse.data);
+
+        // Calculate the total duration
         const totalDuration = activitiesResponse.data.reduce((sum, activity) => sum + activity.moving_time, 0);
         return { name: user.name, totalDuration: (totalDuration / 3600).toFixed(2) }; // Total duration in hours
       } catch (error) {
@@ -82,12 +88,7 @@ app.get('/', async (req, res) => {
     // Calculate team totals
     const teams = [
       { name: 'Amy & Anahita', members: ['Amy Greene', 'Anahita Modaresi'] },
-      { name: 'Carrie & Ami', members: ['Carri Hilliard', 'Ami Ballo'] },
-      { name: 'Brian & Daniel', members: ['Brian Clonaris', 'Daniel Perlmutter'] },
-      { name: 'Shirin & Richard', members: ['Shirin Modaresi', 'Richard Harris'] },
-      { name: 'Fred', members: ['Onsilius Nobloc'] },
-      { name: 'Barbara & Gabriel', members: ['Gabriel Beal', 'Barbara Brock'] },
-      { name: 'Samantha & Keanu', members: ['Samantha Perlmutter'] }
+      // (Add the rest of your teams here)
     ];
 
     const teamTotals = teams.map(team => {
