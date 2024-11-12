@@ -52,6 +52,7 @@ app.get('/', async (req, res) => {
           // Update the database with the new tokens
           const updateQuery = 'UPDATE authorized_users SET access_token = $1, refresh_token = $2, expires_at = $3 WHERE name = $4';
           await pool.query(updateQuery, [user.access_token, user.refresh_token, user.expires_at, user.name]);
+          console.log(`Token refreshed for ${user.name}`);
         }
 
         // Retrieve activity data
@@ -64,10 +65,7 @@ app.get('/', async (req, res) => {
           }
         });
 
-        // Log the activity data for debugging
-        console.log(`Activities for ${user.name}:`, activitiesResponse.data);
-
-        // Calculate the total duration
+        console.log(`Activities retrieved for ${user.name}: Count - ${activitiesResponse.data.length}`);
         const totalDuration = activitiesResponse.data.reduce((sum, activity) => sum + activity.moving_time, 0);
         return { name: user.name, totalDuration: (totalDuration / 3600).toFixed(2) }; // Total duration in hours
       } catch (error) {
@@ -85,19 +83,34 @@ app.get('/', async (req, res) => {
       }
     }));
 
-    // Calculate team totals
+    console.log("Authorized users:", authorizedUsers);
+
+    // Define teams and their members
     const teams = [
       { name: 'Amy & Anahita', members: ['Amy Greene', 'Anahita Modaresi'] },
-      // (Add the rest of your teams here)
+      { name: 'Carrie & Ami', members: ['Carri Hilliard', 'Ami Ballo'] },
+      { name: 'Brian & Daniel', members: ['Brian Clonaris', 'Daniel Perlmutter'] },
+      { name: 'Shirin & Richard', members: ['Shirin Modaresi', 'Richard Harris'] },
+      { name: 'Fred', members: ['Onsilius Nobloc'] },
+      { name: 'Barbara & Gabriel', members: ['Gabriel Beal', 'Barbara Brock'] },
+      { name: 'Samantha & Keanu', members: ['Samantha Perlmutter'] }
     ];
 
     const teamTotals = teams.map(team => {
+      console.log(`Processing team: ${team.name}, members: ${team.members}`);
       const totalDuration = team.members.reduce((sum, memberName) => {
         const member = authorizedUsers.find(user => user.name === memberName);
+        if (member) {
+          console.log(`Adding ${member.totalDuration} hours for ${member.name} to team ${team.name}`);
+        } else {
+          console.warn(`Member ${memberName} not found in authorized users`);
+        }
         return sum + (member ? parseFloat(member.totalDuration) : 0);
       }, 0);
       return { name: team.name, totalDuration: totalDuration.toFixed(2) };
     }).sort((a, b) => b.totalDuration - a.totalDuration);
+
+    console.log("Calculated team totals:", teamTotals);
 
     res.render('index', { teamTotals, authorizedUsers });
   } catch (error) {
@@ -137,7 +150,7 @@ app.get('/exchange_token', async (req, res) => {
 
     res.redirect('/?success=true');
   } catch (error) {
-    console.error(error);
+    console.error('Error exchanging token:', error);
     res.status(500).send('Error exchanging token');
   }
 });
