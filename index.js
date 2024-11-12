@@ -34,9 +34,10 @@ app.get('/', async (req, res) => {
   try {
     const result = await pool.query('SELECT DISTINCT name, access_token, refresh_token, expires_at FROM authorized_users');
     const authorizedUsers = await Promise.all(result.rows.map(async (user) => {
-        // Normalize spaces in name to prevent matching issues
-  user.name = user.name.replace(/\s+/g, ' ').trim();
       try {
+        // Normalize spaces in name to prevent matching issues
+        user.name = user.name.replace(/\s+/g, ' ').trim();
+
         // Check if the access token is expired
         if (user.expires_at < Date.now() / 1000) {
           // Refresh the access token
@@ -57,31 +58,33 @@ app.get('/', async (req, res) => {
           console.log(`Token refreshed for ${user.name}`);
         }
 
-        // Retrieve activity data
-        const activitiesResponse = await axios.get('https://www.strava.com/api/v3/athlete/activities', {
-          headers: {
-            Authorization: `Bearer ${user.access_token}`
-          },
-          params: {
-            after: new Date('2024-10-07').getTime() / 1000
-          }
-        });
+        // Calculate 'after' date for one week ago
+        const oneWeekAgo = Math.floor((Date.now() - 7 * 24 * 60 * 60 * 1000) / 1000);
 
-        console.log(`Activities retrieved for ${user.name}: Count - ${activitiesResponse.data.length}`);
-        const totalDuration = activitiesResponse.data.reduce((sum, activity) => sum + activity.moving_time, 0);
+        // Retrieve activity data with pagination
+        let allActivities = [];
+        let page = 1;
+        let hasMoreActivities = true;
+
+        while (hasMoreActivities) {
+          const activitiesResponse = await axios.get('https://www.strava.com/api/v3/athlete/activities', {
+            headers: { Authorization: `Bearer ${user.access_token}` },
+            params: { after: oneWeekAgo, page: page, per_page: 30 }
+          });
+
+          allActivities = allActivities.concat(activitiesResponse.data);
+          hasMoreActivities = activitiesResponse.data.length === 30;
+          page++;
+        }
+
+        console.log(`Total activities retrieved for ${user.name}: ${allActivities.length}`);
+
+        // Calculate total duration
+        const totalDuration = allActivities.reduce((sum, activity) => sum + activity.moving_time, 0);
         return { name: user.name, totalDuration: (totalDuration / 3600).toFixed(2) }; // Total duration in hours
       } catch (error) {
-        if (error.response && error.response.data && error.response.data.errors) {
-          const errorCode = error.response.data.errors[0].code;
-          if (errorCode === 'invalid' && error.response.data.errors[0].field === 'refresh_token') {
-            console.error(`Refresh token invalid for user ${user.name}. User needs to reauthorize.`);
-          } else {
-            console.error(`Error fetching activities for user ${user.name}:`, error.response.data);
-          }
-        } else {
-          console.error(`Error fetching activities for user ${user.name}:`, error.message);
-        }
-        return { name: user.name, totalDuration: '0' }; // Set to 0 if there is an error
+        console.error(`Error fetching activities for ${user.name}:`, error.message);
+        return { name: user.name, totalDuration: '0' };
       }
     }));
 
