@@ -1,4 +1,38 @@
-// Updated section in app.get('/') route
+// Required imports
+const express = require('express');
+const axios = require('axios');
+const { Pool } = require('pg');
+
+// Initialize the app
+const app = express();
+
+// Set the port
+const PORT = process.env.PORT || 3000;
+
+// Set the view engine to EJS
+app.set('view engine', 'ejs');
+
+// Serve static files from the public directory
+app.use(express.static('public'));
+
+// Database connection pool
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: {
+    rejectUnauthorized: false
+  }
+});
+
+// Test the database connection
+pool.query('SELECT NOW()', (err, res) => {
+  if (err) {
+    console.error('Error connecting to the database:', err);
+  } else {
+    console.log('Database connected successfully:', res.rows[0]);
+  }
+});
+
+// Define the main route
 app.get('/', async (req, res) => {
   try {
     const result = await pool.query('SELECT DISTINCT name, access_token, refresh_token, expires_at FROM authorized_users');
@@ -56,4 +90,9 @@ app.get('/', async (req, res) => {
     console.error('Error fetching authorized users:', error);
     res.status(500).send('Error fetching authorized users');
   }
+});
+
+// Start the server
+app.listen(PORT, () => {
+  console.log(`Server started on http://localhost:${PORT}`);
 });
