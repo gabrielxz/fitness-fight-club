@@ -1,70 +1,13 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="stylesheet" href="/css/styles.css">
-  <title>Strava Club App</title>
-  <link rel="icon" href="/favicon.ico" type="image/x-icon">
-  <style>
-    .grid-container {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      max-width: 600px;
-      margin: auto;
-    }
-    .grid-item {
-      background-color: #f0f0f0;
-      padding: 10px;
-      border-radius: 5px;
-      text-align: center;
-    }
-    .small-text {
-      font-size: 0.8em;
-      text-align: center;
-      margin-top: 20px;
-    }
-  </style>
-</head>
-<body>
-  <h1>Welcome to Fitness Fight Club! <img src="/images/powered-by-strava.png" alt="Powered by Strava" style="height: 24px;"></h1>
-  <!--
-  <p>Click the button below to authorize your Strava account:</p>
-  <a href="https://www.strava.com/oauth/authorize?client_id=136705&response_type=code&redirect_uri=https://vast-depths-90888-e17a3a1da413.herokuapp.com/exchange_token&approval_prompt=force&scope=read_all,activity:read_all">
-    <img src="/images/connect-with-strava.png" alt="Connect with Strava" style="height: 48px;">
-  </a>
--->
-
-  <h2>Team Totals</h2>
-  <div class="grid-container">
-    <% if (teamTotals && teamTotals.length > 0) { %>
-      <% teamTotals.forEach(function(team) { %>
-        <div class="grid-item">
-          <strong><%= team.name %></strong><br>
-          Total Exercise Time: <%= team.totalDuration %> hours
-        </div>
-      <% }); %>
-    <% } else { %>
-      <div class="grid-item">No teams have exercise data yet.</div>
-    <% } %>
-  </div>
-
-  <!--
-  <div class="small-text">
-    <h3>Authorized Users:</h3>
-    <ul>
-      <% authorizedUsers.forEach(function(user) { %>
-        <li><%= user.name %></li>
-      <% }); %>
-    </ul>
-  </div>
--->
-
-  <% if (typeof success !== 'undefined' && success) { %>
-    <script>
-      alert('Authorization successful!');
-    </script>
+<h2>Individual Weekly Averages</h2>
+<div class="grid-container">
+  <% if (authorizedUsers && authorizedUsers.length > 0) { %>
+    <% authorizedUsers.forEach(function(user) { %>
+      <div class="grid-item">
+        <strong><%= user.name %></strong><br>
+        Weekly Average: <%= user.weeklyAverage %> hours
+      </div>
+    <% }); %>
+  <% } else { %>
+    <div class="grid-item">No users have exercise data yet.</div>
   <% } %>
-</body>
-</html>
+</div>
