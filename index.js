@@ -63,7 +63,12 @@ app.get('/', async (req, res) => {
           const currentStartDate = new Date('2025-01-12').getTime() / 1000;
           const currentDate = Date.now() / 1000;
 
-          let fetchActivities = async (startDate, endDate) => {
+          const calculateWeeks = (startDate, endDate) => {
+            const millisecondsPerWeek = 7 * 24 * 60 * 60 * 1000;
+            return (endDate - startDate) / millisecondsPerWeek; // Fractional weeks
+          };
+
+          const fetchActivities = async (startDate, endDate) => {
             let allActivities = [];
             let page = 1;
             let hasMoreActivities = true;
@@ -85,16 +90,16 @@ app.get('/', async (req, res) => {
           const previousActivities = await fetchActivities(previousStartDate, previousEndDate);
           const currentActivities = await fetchActivities(currentStartDate, currentDate);
 
+          const previousWeeksElapsed = Math.ceil((previousEndDate - previousStartDate) / (7 * 24 * 60 * 60));
+          const currentWeeksElapsed = calculateWeeks(currentStartDate * 1000, currentDate * 1000);
+
           const calculateAverage = (activities, weeks) => {
             const totalDuration = activities.reduce((sum, activity) => sum + activity.moving_time, 0);
             return (totalDuration / weeks / 3600).toFixed(2); // Convert to hours and calculate weekly average
           };
 
-          const totalWeeksPrevious = Math.ceil((previousEndDate - previousStartDate) / (7 * 24 * 60 * 60));
-          const totalWeeksCurrent = Math.ceil((currentDate - currentStartDate) / (7 * 24 * 60 * 60));
-
-          const previousAverage = calculateAverage(previousActivities, totalWeeksPrevious);
-          const currentAverage = calculateAverage(currentActivities, totalWeeksCurrent);
+          const previousAverage = calculateAverage(previousActivities, previousWeeksElapsed);
+          const currentAverage = calculateAverage(currentActivities, currentWeeksElapsed);
 
           return { name: user.name, previousAverage, currentAverage };
         } catch (error) {
