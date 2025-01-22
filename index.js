@@ -1,38 +1,3 @@
-// Required imports
-const express = require('express');
-const axios = require('axios');
-const { Pool } = require('pg');
-
-// Initialize the app
-const app = express();
-
-// Set the port
-const PORT = process.env.PORT || 3000;
-
-// Set the view engine to EJS
-app.set('view engine', 'ejs');
-
-// Serve static files from the public directory
-app.use(express.static('public'));
-
-// Database connection pool
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: {
-    rejectUnauthorized: false
-  }
-});
-
-// Test the database connection
-pool.query('SELECT NOW()', (err, res) => {
-  if (err) {
-    console.error('Error connecting to the database:', err);
-  } else {
-    console.log('Database connected successfully:', res.rows[0]);
-  }
-});
-
-// Define the main route
 app.get('/', async (req, res) => {
   try {
     const result = await pool.query('SELECT DISTINCT name, access_token, refresh_token, expires_at FROM authorized_users');
@@ -56,32 +21,48 @@ app.get('/', async (req, res) => {
           await pool.query(updateQuery, [user.access_token, user.refresh_token, user.expires_at, user.name]);
         }
 
-        const startDate = new Date('2024-10-07').getTime() / 1000;
-        const endDate = new Date('2025-01-12').getTime() / 1000;
+        const previousStartDate = new Date('2024-10-07').getTime() / 1000;
+        const previousEndDate = new Date('2025-01-11').getTime() / 1000;
+        const currentStartDate = new Date('2025-01-12').getTime() / 1000;
+        const currentDate = Date.now() / 1000;
 
-        let allActivities = [];
-        let page = 1;
-        let hasMoreActivities = true;
+        let fetchActivities = async (startDate, endDate) => {
+          let allActivities = [];
+          let page = 1;
+          let hasMoreActivities = true;
 
-        while (hasMoreActivities) {
-          const activitiesResponse = await axios.get('https://www.strava.com/api/v3/athlete/activities', {
-            headers: { Authorization: `Bearer ${user.access_token}` },
-            params: { after: startDate, before: endDate, page: page, per_page: 30 }
-          });
+          while (hasMoreActivities) {
+            const activitiesResponse = await axios.get('https://www.strava.com/api/v3/athlete/activities', {
+              headers: { Authorization: `Bearer ${user.access_token}` },
+              params: { after: startDate, before: endDate, page: page, per_page: 30 }
+            });
 
-          allActivities = allActivities.concat(activitiesResponse.data);
-          hasMoreActivities = activitiesResponse.data.length === 30;
-          page++;
-        }
+            allActivities = allActivities.concat(activitiesResponse.data);
+            hasMoreActivities = activitiesResponse.data.length === 30;
+            page++;
+          }
 
-        const totalWeeks = Math.ceil((endDate - startDate) / (7 * 24 * 60 * 60));
-        const totalDuration = allActivities.reduce((sum, activity) => sum + activity.moving_time, 0);
-        const weeklyAverage = (totalDuration / totalWeeks / 3600).toFixed(2);
+          return allActivities;
+        };
 
-        return { name: user.name, weeklyAverage };
+        const previousActivities = await fetchActivities(previousStartDate, previousEndDate);
+        const currentActivities = await fetchActivities(currentStartDate, currentDate);
+
+        const calculateAverage = (activities, weeks) => {
+          const totalDuration = activities.reduce((sum, activity) => sum + activity.moving_time, 0);
+          return (totalDuration / weeks / 3600).toFixed(2); // Convert to hours and calculate weekly average
+        };
+
+        const totalWeeksPrevious = Math.ceil((previousEndDate - previousStartDate) / (7 * 24 * 60 * 60));
+        const totalWeeksCurrent = Math.ceil((currentDate - currentStartDate) / (7 * 24 * 60 * 60));
+
+        const previousAverage = calculateAverage(previousActivities, totalWeeksPrevious);
+        const currentAverage = calculateAverage(currentActivities, totalWeeksCurrent);
+
+        return { name: user.name, previousAverage, currentAverage };
       } catch (error) {
         console.error(`Error fetching activities for ${user.name}:`, error.message);
-        return { name: user.name, weeklyAverage: '0.00' };
+        return { name: user.name, previousAverage: '0.00', currentAverage: '0.00' };
       }
     }));
 
@@ -90,9 +71,4 @@ app.get('/', async (req, res) => {
     console.error('Error fetching authorized users:', error);
     res.status(500).send('Error fetching authorized users');
   }
-});
-
-// Start the server
-app.listen(PORT, () => {
-  console.log(`Server started on http://localhost:${PORT}`);
 });

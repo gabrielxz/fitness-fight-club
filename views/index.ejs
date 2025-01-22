@@ -2,9 +2,10 @@
 <div class="grid-container">
   <% if (authorizedUsers && authorizedUsers.length > 0) { %>
     <% authorizedUsers.forEach(function(user) { %>
-      <div class="grid-item">
+      <div class="grid-item" style="background-color: <%= parseFloat(user.currentAverage) > parseFloat(user.previousAverage) ? 'green' : 'red' %>;">
         <strong><%= user.name %></strong><br>
-        Weekly Average: <%= user.weeklyAverage %> hours
+        Previous Average: <%= user.previousAverage %> hours<br>
+        Current Average: <%= user.currentAverage %> hours
       </div>
     <% }); %>
   <% } else { %>
