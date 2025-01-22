@@ -59,8 +59,8 @@ app.get('/', async (req, res) => {
           }
 
           const previousStartDate = new Date('2024-10-07').getTime() / 1000;
-          const previousEndDate = new Date('2025-01-11').getTime() / 1000;
-          const currentStartDate = new Date('2025-01-12').getTime() / 1000;
+          const previousEndDate = new Date('2025-01-12').getTime() / 1000;
+          const currentStartDate = new Date('2025-01-20').getTime() / 1000;
           const currentDate = Date.now() / 1000;
 
           const calculateWeeks = (startDate, endDate) => {
