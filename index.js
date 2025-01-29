@@ -36,12 +36,12 @@ pool.query('SELECT NOW()', (err, res) => {
 const fetchAndCacheActivities = async (user, startDate, endDate) => {
   console.log(`Fetching activities for ${user.name}...`);
 
-  const currentTimestamp = Date.now() / 1000;
-  const fiveMinutesAgo = currentTimestamp - 300;
+  const currentTimestamp = new Date().toISOString();
+  const fiveMinutesAgo = Date.now() / 1000 - 300;
 
   // Check if data is up-to-date
   const result = await pool.query('SELECT last_updated FROM authorized_users WHERE name = $1', [user.name]);
-  const lastUpdated = result.rows[0]?.last_updated ? result.rows[0].last_updated : 0;
+  const lastUpdated = result.rows[0]?.last_updated ? new Date(result.rows[0].last_updated).getTime() / 1000 : 0;
 
   if (lastUpdated >= fiveMinutesAgo) {
     console.log(`Using cached data for ${user.name}.`);
@@ -68,7 +68,12 @@ const fetchAndCacheActivities = async (user, startDate, endDate) => {
       // Insert activity into the database if not already cached
       await pool.query(
         'INSERT INTO user_activities (user_name, activity_id, start_date, moving_time) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING',
-        [user.name, activity.id, activity.start_date, activity.moving_time]
+        [
+          user.name,
+          activity.id,
+          new Date(activity.start_date).toISOString(), // Convert to ISO format
+          activity.moving_time,
+        ]
       );
     }
 
