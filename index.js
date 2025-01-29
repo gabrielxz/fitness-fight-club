@@ -80,14 +80,19 @@ const fetchAndCacheActivities = async (user, startDate, endDate) => {
         if (activityStart >= new Date(startDate * 1000).toISOString() && activityStart <= new Date(endDate * 1000).toISOString()) {
           console.log(`Storing activity for ${user.name}: ID=${activity.id}, Start=${activityStart}`);
           const insertResult = await pool.query(
-            'INSERT INTO user_activities (user_name, activity_id, start_date, moving_time) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING',
+            `INSERT INTO user_activities (user_name, activity_id, start_date, moving_time) 
+             VALUES ($1, $2, $3, $4) 
+             ON CONFLICT (activity_id) DO UPDATE 
+             SET start_date = EXCLUDED.start_date, moving_time = EXCLUDED.moving_time
+             RETURNING *`,
             [user.name, activity.id, activityStart, activity.moving_time]
           );
           if (insertResult.rowCount === 0) {
-            console.log(`Skipped inserting activity for ${user.name}: ID=${activity.id}, likely due to conflict.`);
+            console.log(`Conflict detected! Activity already exists for ${user.name}: ID=${activity.id}.`);
           } else {
-            console.log(`Inserted activity for ${user.name}: ID=${activity.id}, Rows Affected=${insertResult.rowCount}`);
+            console.log(`Inserted/Updated activity for ${user.name}: ID=${activity.id}, Rows Affected=${insertResult.rowCount}`);
           }
+          
         }
       }
 
