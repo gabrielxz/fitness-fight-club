@@ -139,7 +139,9 @@ app.get('/', async (req, res) => {
       })
     );
 
+    console.log("Data sent to UI:", authorizedUsers);  // ✅ Debugging output
     res.render('index', { authorizedUsers });
+    
   } catch (error) {
     console.error('Error fetching authorized users:', error);
     res.status(500).send('Error fetching authorized users');
