@@ -52,7 +52,6 @@ const fetchAndCacheActivities = async (user, startDate, endDate) => {
 
       for (const activity of activities) {
         const activityStart = new Date(activity.start_date).toISOString();
-
         console.log(`Checking ${user.name}'s activity: ID=${activity.id}, Start=${activity.start_date}`);
 
         // Ensure Gabriel’s activities match expected range
@@ -62,6 +61,26 @@ const fetchAndCacheActivities = async (user, startDate, endDate) => {
         }
 
         console.log(`✅ Ready to insert: ID=${activity.id}, User=${user.name}`);
+
+        // Attempt to insert into database
+        try {
+          const insertResult = await pool.query(
+            `INSERT INTO user_activities (user_name, activity_id, start_date, moving_time) 
+             VALUES ($1, $2, $3, $4) 
+             ON CONFLICT (activity_id) DO UPDATE 
+             SET start_date = EXCLUDED.start_date, moving_time = EXCLUDED.moving_time
+             RETURNING *`,
+            [user.name, activity.id, activityStart, activity.moving_time]
+          );
+
+          if (insertResult.rowCount > 0) {
+            console.log(`✅ INSERT SUCCESS: ID=${activity.id}, User=${user.name}, Rows Inserted/Updated=${insertResult.rowCount}`);
+          } else {
+            console.log(`⚠️ INSERT FAILED (No Rows Affected): ID=${activity.id}, User=${user.name}`);
+          }
+        } catch (dbError) {
+          console.error(`❌ DATABASE ERROR: ID=${activity.id}, User=${user.name}, Error=${dbError.message}`);
+        }
       }
 
       allActivities = allActivities.concat(activities);
@@ -76,6 +95,7 @@ const fetchAndCacheActivities = async (user, startDate, endDate) => {
   console.log(`Fetched ${allActivities.length} activities for ${user.name}.`);
   return allActivities;
 };
+
 
 // Define the main route
 app.get('/', async (req, res) => {
