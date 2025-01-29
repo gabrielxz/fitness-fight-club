@@ -74,12 +74,16 @@ const fetchAndCacheActivities = async (user, startDate, endDate) => {
       for (const activity of activities) {
         const activityStart = new Date(activity.start_date).toISOString();
 
+        console.log(`Fetched activity: ID=${activity.id}, Start=${activity.start_date}, Moving Time=${activity.moving_time}`);
+
         // Filter activity based on range before storing
         if (activityStart >= new Date(startDate * 1000).toISOString() && activityStart <= new Date(endDate * 1000).toISOString()) {
-          await pool.query(
+          console.log(`Storing activity for ${user.name}: ID=${activity.id}, Start=${activityStart}`);
+          const insertResult = await pool.query(
             'INSERT INTO user_activities (user_name, activity_id, start_date, moving_time) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING',
             [user.name, activity.id, activityStart, activity.moving_time]
           );
+          console.log(`Inserted activity for ${user.name}: ID=${activity.id}, Rows Affected=${insertResult.rowCount}`);
         }
       }
 
@@ -88,7 +92,7 @@ const fetchAndCacheActivities = async (user, startDate, endDate) => {
       page++;
     } catch (error) {
       console.error(`Error fetching activities for ${user.name}:`, error.message);
-      hasMoreActivities = false; // Prevent infinite loop if API errors persist
+      hasMoreActivities = false;
     }
   }
 
@@ -97,6 +101,7 @@ const fetchAndCacheActivities = async (user, startDate, endDate) => {
 
   return allActivities;
 };
+
 
 // Define the main route
 app.get('/', async (req, res) => {
