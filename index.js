@@ -35,6 +35,7 @@ pool.query('SELECT NOW()', (err, res) => {
 // Fetch and cache activities
 const fetchAndCacheActivities = async (user, startDate, endDate) => {
   console.log(`Fetching activities for ${user.name}...`);
+  console.log(`Date range: ${new Date(startDate * 1000).toISOString()} to ${new Date(endDate * 1000).toISOString()}`);
 
   const currentTimestamp = new Date().toISOString();
   const fiveMinutesAgo = Date.now() / 1000 - 300;
@@ -49,6 +50,7 @@ const fetchAndCacheActivities = async (user, startDate, endDate) => {
       'SELECT moving_time, start_date FROM user_activities WHERE user_name = $1 AND start_date >= $2 AND start_date <= $3',
       [user.name, new Date(startDate * 1000).toISOString(), new Date(endDate * 1000).toISOString()]
     );
+    console.log(`Found ${activitiesResult.rows.length} cached activities for ${user.name}.`);
     return activitiesResult.rows.map((activity) => ({
       moving_time: activity.moving_time,
       start_date: activity.start_date,
@@ -61,31 +63,36 @@ const fetchAndCacheActivities = async (user, startDate, endDate) => {
   let hasMoreActivities = true;
 
   while (hasMoreActivities) {
-    const activitiesResponse = await axios.get('https://www.strava.com/api/v3/athlete/activities', {
-      headers: { Authorization: `Bearer ${user.access_token}` },
-      params: { after: startDate, before: endDate, page: page, per_page: 30 },
-    });
+    try {
+      const activitiesResponse = await axios.get('https://www.strava.com/api/v3/athlete/activities', {
+        headers: { Authorization: `Bearer ${user.access_token}` },
+        params: { after: startDate, before: endDate, page: page, per_page: 30 },
+      });
 
-    const activities = activitiesResponse.data;
+      const activities = activitiesResponse.data;
 
-    for (const activity of activities) {
-      const activityStart = new Date(activity.start_date).toISOString();
+      for (const activity of activities) {
+        const activityStart = new Date(activity.start_date).toISOString();
 
-      // Filter activity based on range before storing
-      if (activityStart >= new Date(startDate * 1000).toISOString() && activityStart <= new Date(endDate * 1000).toISOString()) {
-        await pool.query(
-          'INSERT INTO user_activities (user_name, activity_id, start_date, moving_time) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING',
-          [user.name, activity.id, activityStart, activity.moving_time]
-        );
+        // Filter activity based on range before storing
+        if (activityStart >= new Date(startDate * 1000).toISOString() && activityStart <= new Date(endDate * 1000).toISOString()) {
+          await pool.query(
+            'INSERT INTO user_activities (user_name, activity_id, start_date, moving_time) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING',
+            [user.name, activity.id, activityStart, activity.moving_time]
+          );
+        }
       }
-    }
 
-    allActivities = allActivities.concat(activities);
-    hasMoreActivities = activities.length === 30;
-    page++;
+      allActivities = allActivities.concat(activities);
+      hasMoreActivities = activities.length === 30;
+      page++;
+    } catch (error) {
+      console.error(`Error fetching activities for ${user.name}:`, error.message);
+      hasMoreActivities = false; // Prevent infinite loop if API errors persist
+    }
   }
 
-  // Update the last_updated timestamp
+  console.log(`Fetched ${allActivities.length} activities for ${user.name}.`);
   await pool.query('UPDATE authorized_users SET last_updated = $1 WHERE name = $2', [currentTimestamp, user.name]);
 
   return allActivities;
