@@ -45,9 +45,13 @@ const fetchAndCacheActivities = async (user, startDate, endDate) => {
 
   if (lastUpdated >= fiveMinutesAgo) {
     console.log(`Using cached data for ${user.name}.`);
-    const activitiesResult = await pool.query('SELECT * FROM user_activities WHERE user_name = $1', [user.name]);
+    const activitiesResult = await pool.query(
+      'SELECT moving_time, start_date FROM user_activities WHERE user_name = $1 AND start_date >= $2 AND start_date <= $3',
+      [user.name, new Date(startDate * 1000).toISOString(), new Date(endDate * 1000).toISOString()]
+    );
     return activitiesResult.rows.map((activity) => ({
       moving_time: activity.moving_time,
+      start_date: activity.start_date,
     }));
   }
 
@@ -65,16 +69,15 @@ const fetchAndCacheActivities = async (user, startDate, endDate) => {
     const activities = activitiesResponse.data;
 
     for (const activity of activities) {
-      // Insert activity into the database if not already cached
-      await pool.query(
-        'INSERT INTO user_activities (user_name, activity_id, start_date, moving_time) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING',
-        [
-          user.name,
-          activity.id,
-          new Date(activity.start_date).toISOString(), // Convert to ISO format
-          activity.moving_time,
-        ]
-      );
+      const activityStart = new Date(activity.start_date).toISOString();
+
+      // Filter activity based on range before storing
+      if (activityStart >= new Date(startDate * 1000).toISOString() && activityStart <= new Date(endDate * 1000).toISOString()) {
+        await pool.query(
+          'INSERT INTO user_activities (user_name, activity_id, start_date, moving_time) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING',
+          [user.name, activity.id, activityStart, activity.moving_time]
+        );
+      }
     }
 
     allActivities = allActivities.concat(activities);
@@ -124,15 +127,17 @@ app.get('/', async (req, res) => {
 
           const calculateWeeks = (startDate, endDate) => {
             const millisecondsPerWeek = 7 * 24 * 60 * 60 * 1000;
-            return (endDate - startDate) / millisecondsPerWeek; // Fractional weeks
+            return (endDate - startDate) / millisecondsPerWeek; // Exact weeks, including partial weeks
           };
 
           const previousWeeksElapsed = Math.ceil((previousEndDate - previousStartDate) / (7 * 24 * 60 * 60));
           const currentWeeksElapsed = calculateWeeks(currentStartDate * 1000, currentDate * 1000);
 
           const calculateAverage = (activities, weeks) => {
-            const totalDuration = activities.reduce((sum, activity) => sum + activity.moving_time, 0);
-            return (totalDuration / weeks / 3600).toFixed(2); // Convert to hours and calculate weekly average
+            if (weeks <= 0) return '0.00'; // Prevent division by zero
+            const totalDurationSeconds = activities.reduce((sum, activity) => sum + activity.moving_time, 0);
+            const totalDurationHours = totalDurationSeconds / 3600; // Convert seconds to hours
+            return (totalDurationHours / weeks).toFixed(2); // Weekly average in hours
           };
 
           const previousAverage = calculateAverage(previousActivities, previousWeeksElapsed);
