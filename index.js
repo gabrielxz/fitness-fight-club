@@ -83,7 +83,11 @@ const fetchAndCacheActivities = async (user, startDate, endDate) => {
             'INSERT INTO user_activities (user_name, activity_id, start_date, moving_time) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING',
             [user.name, activity.id, activityStart, activity.moving_time]
           );
-          console.log(`Inserted activity for ${user.name}: ID=${activity.id}, Rows Affected=${insertResult.rowCount}`);
+          if (insertResult.rowCount === 0) {
+            console.log(`Skipped inserting activity for ${user.name}: ID=${activity.id}, likely due to conflict.`);
+          } else {
+            console.log(`Inserted activity for ${user.name}: ID=${activity.id}, Rows Affected=${insertResult.rowCount}`);
+          }
         }
       }
 
@@ -101,6 +105,7 @@ const fetchAndCacheActivities = async (user, startDate, endDate) => {
 
   return allActivities;
 };
+
 
 
 // Define the main route
