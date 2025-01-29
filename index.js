@@ -28,6 +28,28 @@ pool.query('SELECT NOW()', (err, res) => {
 // Fetch and cache activities
 const fetchAndCacheActivities = async (user, startDate, endDate) => {
   try {
+    const fiveMinutesAgo = Date.now() / 1000 - 300; // 5 minutes ago
+
+    // Check last update time for the user
+    const result = await pool.query(
+      'SELECT last_updated FROM authorized_users WHERE name = $1',
+      [user.name]
+    );
+    const lastUpdated = result.rows[0]?.last_updated
+      ? new Date(result.rows[0].last_updated).getTime() / 1000
+      : 0;
+
+    // If the last update was within the last 5 minutes, return cached data
+    if (lastUpdated >= fiveMinutesAgo) {
+      console.log(`🟢 Using cached data for ${user.name}.`);
+      const activitiesResult = await pool.query(
+        'SELECT moving_time, start_date FROM user_activities WHERE user_name = $1 AND start_date >= $2 AND start_date <= $3',
+        [user.name, new Date(startDate * 1000).toISOString(), new Date(endDate * 1000).toISOString()]
+      );
+      return activitiesResult.rows;
+    }
+
+    console.log(`🔄 Fetching fresh data for ${user.name}.`);
     let allActivities = [];
     let page = 1;
     let hasMore = true;
@@ -48,19 +70,8 @@ const fetchAndCacheActivities = async (user, startDate, endDate) => {
            SET start_date = EXCLUDED.start_date, moving_time = EXCLUDED.moving_time`,
           [user.name, activity.id, activityStart, activity.moving_time]
         );
-      }
+      
 
-      allActivities = allActivities.concat(activities);
-      hasMore = activities.length === 30;
-      page++;
-    }
-
-    return allActivities;
-  } catch (error) {
-    console.error(`❌ Error fetching activities for ${user.name}:`, error.message);
-    return [];
-  }
-};
 
 // Define the main route
 app.get('/', async (req, res) => {
