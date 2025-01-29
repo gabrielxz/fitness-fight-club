@@ -32,6 +32,57 @@ pool.query('SELECT NOW()', (err, res) => {
   }
 });
 
+// Fetch and cache activities
+const fetchAndCacheActivities = async (user, startDate, endDate) => {
+  console.log(`Fetching activities for ${user.name}...`);
+
+  const currentTimestamp = Date.now() / 1000;
+  const fiveMinutesAgo = currentTimestamp - 300;
+
+  // Check if data is up-to-date
+  const result = await pool.query('SELECT last_updated FROM authorized_users WHERE name = $1', [user.name]);
+  const lastUpdated = result.rows[0]?.last_updated ? result.rows[0].last_updated : 0;
+
+  if (lastUpdated >= fiveMinutesAgo) {
+    console.log(`Using cached data for ${user.name}.`);
+    const activitiesResult = await pool.query('SELECT * FROM user_activities WHERE user_name = $1', [user.name]);
+    return activitiesResult.rows.map((activity) => ({
+      moving_time: activity.moving_time,
+    }));
+  }
+
+  console.log(`Refreshing data for ${user.name}.`);
+  let allActivities = [];
+  let page = 1;
+  let hasMoreActivities = true;
+
+  while (hasMoreActivities) {
+    const activitiesResponse = await axios.get('https://www.strava.com/api/v3/athlete/activities', {
+      headers: { Authorization: `Bearer ${user.access_token}` },
+      params: { after: startDate, before: endDate, page: page, per_page: 30 },
+    });
+
+    const activities = activitiesResponse.data;
+
+    for (const activity of activities) {
+      // Insert activity into the database if not already cached
+      await pool.query(
+        'INSERT INTO user_activities (user_name, activity_id, start_date, moving_time) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING',
+        [user.name, activity.id, activity.start_date, activity.moving_time]
+      );
+    }
+
+    allActivities = allActivities.concat(activities);
+    hasMoreActivities = activities.length === 30;
+    page++;
+  }
+
+  // Update the last_updated timestamp
+  await pool.query('UPDATE authorized_users SET last_updated = $1 WHERE name = $2', [currentTimestamp, user.name]);
+
+  return allActivities;
+};
+
 // Define the main route
 app.get('/', async (req, res) => {
   try {
@@ -59,36 +110,17 @@ app.get('/', async (req, res) => {
           }
 
           const previousStartDate = new Date('2024-10-07').getTime() / 1000;
-          const previousEndDate = new Date('2025-01-12').getTime() / 1000;
-          const currentStartDate = new Date('2025-01-20').getTime() / 1000;
+          const previousEndDate = new Date('2025-01-11').getTime() / 1000;
+          const currentStartDate = new Date('2025-01-12').getTime() / 1000;
           const currentDate = Date.now() / 1000;
+
+          const previousActivities = await fetchAndCacheActivities(user, previousStartDate, previousEndDate);
+          const currentActivities = await fetchAndCacheActivities(user, currentStartDate, currentDate);
 
           const calculateWeeks = (startDate, endDate) => {
             const millisecondsPerWeek = 7 * 24 * 60 * 60 * 1000;
             return (endDate - startDate) / millisecondsPerWeek; // Fractional weeks
           };
-
-          const fetchActivities = async (startDate, endDate) => {
-            let allActivities = [];
-            let page = 1;
-            let hasMoreActivities = true;
-
-            while (hasMoreActivities) {
-              const activitiesResponse = await axios.get('https://www.strava.com/api/v3/athlete/activities', {
-                headers: { Authorization: `Bearer ${user.access_token}` },
-                params: { after: startDate, before: endDate, page: page, per_page: 30 },
-              });
-
-              allActivities = allActivities.concat(activitiesResponse.data);
-              hasMoreActivities = activitiesResponse.data.length === 30;
-              page++;
-            }
-
-            return allActivities;
-          };
-
-          const previousActivities = await fetchActivities(previousStartDate, previousEndDate);
-          const currentActivities = await fetchActivities(currentStartDate, currentDate);
 
           const previousWeeksElapsed = Math.ceil((previousEndDate - previousStartDate) / (7 * 24 * 60 * 60));
           const currentWeeksElapsed = calculateWeeks(currentStartDate * 1000, currentDate * 1000);
