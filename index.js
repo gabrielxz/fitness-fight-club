@@ -180,6 +180,40 @@ app.get('/', async (req, res) => {
   }
 });
 
+app.get('/test-strava', async (req, res) => {
+  try {
+    const result = await pool.query(
+      "SELECT name, access_token FROM authorized_users WHERE name = 'Gabriel Beal'"
+    );
+
+    if (result.rows.length === 0) {
+      console.log("No user found for Gabriel Beal.");
+      return res.status(404).send("User not found.");
+    }
+
+    const user = result.rows[0];
+    const startDate = 1705017600; // January 12, 2025 (UTC)
+    const apiUrl = `https://www.strava.com/api/v3/athlete/activities?after=${startDate}`;
+
+    console.log(`Fetching activities for ${user.name}...`);
+    console.log(`Request URL: ${apiUrl}`);
+    console.log(`Authorization: Bearer ${user.access_token}`);
+
+    const response = await axios.get(apiUrl, {
+      headers: { Authorization: `Bearer ${user.access_token}` }
+    });
+
+    console.log(`API Response Status: ${response.status}`);
+    console.log(`API Response Data (first 2 activities):`, response.data.slice(0, 2));
+
+    res.json(response.data); // Send API response to the browser
+  } catch (error) {
+    console.error(`Error fetching activities: ${error.response?.data || error.message}`);
+    res.status(500).send("Error fetching activities");
+  }
+});
+
+
 // Start the server
 app.listen(PORT, () => {
   console.log(`Server running on http://localhost:${PORT}`);
