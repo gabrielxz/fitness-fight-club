@@ -39,8 +39,7 @@ const fetchAndCacheActivities = async (user, startDate, endDate) => {
       ? new Date(result.rows[0].last_updated).getTime() / 1000
       : 0;
 
-      console.log(`🔍 Checking last_updated for ${user.name}: ${lastUpdated}, Five minutes ago: ${fiveMinutesAgo}`);
-
+    console.log(`🔍 Checking last_updated for ${user.name}: ${lastUpdated}, Five minutes ago: ${fiveMinutesAgo}`);
 
     // If the last update was within the last 5 minutes, return cached data
     if (lastUpdated >= fiveMinutesAgo) {
@@ -71,6 +70,8 @@ const fetchAndCacheActivities = async (user, startDate, endDate) => {
       );
 
       const activities = response.data;
+      console.log(`🔍 Retrieved ${activities.length} activities for ${user.name}`);
+
       for (const activity of activities) {
         const activityStart = new Date(activity.start_date).toISOString();
         await pool.query(
@@ -80,15 +81,6 @@ const fetchAndCacheActivities = async (user, startDate, endDate) => {
            SET start_date = EXCLUDED.start_date, moving_time = EXCLUDED.moving_time`,
           [user.name, activity.id, activityStart, activity.moving_time]
         );
-
-        await pool.query(
-          `UPDATE authorized_users 
-           SET last_updated = NOW() 
-           WHERE name = $1`,
-          [user.name]
-        );
-        console.log(`✅ Updated last_updated for ${user.name} to NOW()`);
-        
       }
 
       allActivities = allActivities.concat(activities);
@@ -96,11 +88,12 @@ const fetchAndCacheActivities = async (user, startDate, endDate) => {
       page++;
     }
 
-    // Update last_updated timestamp in authorized_users
+    // Update last_updated timestamp in authorized_users **after** fetching all activities
     await pool.query(
       "UPDATE authorized_users SET last_updated = NOW() WHERE name = $1",
       [user.name]
     );
+    console.log(`✅ Updated last_updated for ${user.name} to NOW()`);
 
     return allActivities;
   } catch (error) {
@@ -152,53 +145,29 @@ app.get("/", async (req, res) => {
           console.log(`🚀 Calling fetchAndCacheActivities for ${user.name} - Current Period`);
           const currentActivities = await fetchAndCacheActivities(user, currentStartDate, currentDate);
           
+          const calculateWeeks = (startDate, endDate) => (endDate - startDate) / (7 * 24 * 60 * 60);
 
-          const calculateWeeks = (startDate, endDate) => {
-            const millisecondsPerWeek = 7 * 24 * 60 * 60 * 1000;
-            return (endDate - startDate) / millisecondsPerWeek;
-          };
+          const previousWeeksElapsed = calculateWeeks(previousStartDate, previousEndDate);
+          const currentWeeksElapsed = calculateWeeks(currentStartDate, currentDate);
 
-          const previousWeeksElapsed = Math.ceil(
-            (previousEndDate - previousStartDate) / (7 * 24 * 60 * 60)
-          );
-          const currentWeeksElapsed = calculateWeeks(
-            currentStartDate * 1000,
-            currentDate * 1000
-          );
-
-          const calculateAverage = (activities, weeks) => {
-            if (weeks <= 0 || activities.length === 0) return "0.00";
-            const totalDurationHours =
-              activities.reduce((sum, act) => sum + act.moving_time, 0) / 3600;
-            return (totalDurationHours / weeks).toFixed(2);
-          };
-
-          const previousAverage = calculateAverage(
-            previousActivities,
-            previousWeeksElapsed
-          );
-          const currentAverage = calculateAverage(
-            currentActivities,
-            currentWeeksElapsed
-          );
+          const calculateAverage = (activities, weeks) =>
+            weeks > 0 && activities.length > 0
+              ? (activities.reduce((sum, act) => sum + act.moving_time, 0) / 3600 / weeks).toFixed(2)
+              : "0.00";
 
           return {
             name: user.name,
-            previousAverage: previousAverage || "0.00",
-            currentAverage: currentAverage || "0.00",
+            previousAverage: calculateAverage(previousActivities, previousWeeksElapsed),
+            currentAverage: calculateAverage(currentActivities, currentWeeksElapsed),
           };
         } catch (error) {
-          console.error(
-            `❌ Error processing user ${user.name}:`,
-            error.message
-          );
+          console.error(`❌ Error processing user ${user.name}:`, error.message);
           return { name: user.name, previousAverage: "0.00", currentAverage: "0.00" };
         }
       })
     );
 
     console.log("📊 Final authorizedUsers object:", JSON.stringify(authorizedUsers, null, 2));
-
     res.render("index", { authorizedUsers });
   } catch (error) {
     console.error("❌ Error fetching authorized users:", error);
