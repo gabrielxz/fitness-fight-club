@@ -39,6 +39,9 @@ const fetchAndCacheActivities = async (user, startDate, endDate) => {
       ? new Date(result.rows[0].last_updated).getTime() / 1000
       : 0;
 
+      console.log(`🔍 Checking last_updated for ${user.name}: ${lastUpdated}, Five minutes ago: ${fiveMinutesAgo}`);
+
+
     // If the last update was within the last 5 minutes, return cached data
     if (lastUpdated >= fiveMinutesAgo) {
       console.log(`🟢 Using cached data for ${user.name}.`);
@@ -134,16 +137,12 @@ app.get("/", async (req, res) => {
           const currentStartDate = new Date("2025-01-20").getTime() / 1000;
           const currentDate = Date.now() / 1000;
 
-          const previousActivities = await fetchAndCacheActivities(
-            user,
-            previousStartDate,
-            previousEndDate
-          );
-          const currentActivities = await fetchAndCacheActivities(
-            user,
-            currentStartDate,
-            currentDate
-          );
+          console.log(`🚀 Calling fetchAndCacheActivities for ${user.name} - Previous Period`);
+          const previousActivities = await fetchAndCacheActivities(user, previousStartDate, previousEndDate);
+          
+          console.log(`🚀 Calling fetchAndCacheActivities for ${user.name} - Current Period`);
+          const currentActivities = await fetchAndCacheActivities(user, currentStartDate, currentDate);
+          
 
           const calculateWeeks = (startDate, endDate) => {
             const millisecondsPerWeek = 7 * 24 * 60 * 60 * 1000;
