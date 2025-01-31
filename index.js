@@ -80,6 +80,15 @@ const fetchAndCacheActivities = async (user, startDate, endDate) => {
            SET start_date = EXCLUDED.start_date, moving_time = EXCLUDED.moving_time`,
           [user.name, activity.id, activityStart, activity.moving_time]
         );
+
+        await pool.query(
+          `UPDATE authorized_users 
+           SET last_updated = NOW() 
+           WHERE name = $1`,
+          [user.name]
+        );
+        console.log(`✅ Updated last_updated for ${user.name} to NOW()`);
+        
       }
 
       allActivities = allActivities.concat(activities);
