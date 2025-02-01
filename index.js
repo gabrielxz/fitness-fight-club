@@ -39,11 +39,15 @@ const fetchAndCacheActivities = async (user, startDate, endDate) => {
       ? new Date(result.rows[0].last_updated).getTime() / 1000
       : 0;
 
-    console.log(`🔍 Checking last_updated for ${user.name}: ${lastUpdated}, Five minutes ago: ${fiveMinutesAgo}`);
+    if (user.name === "Gabriel Beal") {
+      console.log(`🔍 Checking last_updated for ${user.name}: ${lastUpdated}, Five minutes ago: ${fiveMinutesAgo}`);
+    }
 
     // If the last update was within the last 5 minutes, return cached data
     if (lastUpdated >= fiveMinutesAgo) {
-      console.log(`🟢 Using cached data for ${user.name}.`);
+      if (user.name === "Gabriel Beal") {
+        console.log(`🟢 Using cached data for ${user.name}.`);
+      }
       const activitiesResult = await pool.query(
         "SELECT moving_time, start_date FROM user_activities WHERE user_name = $1 AND start_date >= $2 AND start_date <= $3",
         [
@@ -55,7 +59,9 @@ const fetchAndCacheActivities = async (user, startDate, endDate) => {
       return activitiesResult.rows;
     }
 
-    console.log(`🔄 Fetching fresh data for ${user.name}.`);
+    if (user.name === "Gabriel Beal") {
+      console.log(`🔄 Fetching fresh data for ${user.name}.`);
+    }
     let allActivities = [];
     let page = 1;
     let hasMore = true;
@@ -70,7 +76,10 @@ const fetchAndCacheActivities = async (user, startDate, endDate) => {
       );
 
       const activities = response.data;
-      console.log(`🔍 Retrieved ${activities.length} activities for ${user.name}`);
+      if (user.name === "Gabriel Beal") {
+        console.log(`🔍 Retrieved ${activities.length} activities for ${user.name}`);
+        console.log(`API Response: ${JSON.stringify(activities, null, 2)}`);
+      }
 
       for (const activity of activities) {
         const activityStart = new Date(activity.start_date).toISOString();
@@ -82,9 +91,13 @@ const fetchAndCacheActivities = async (user, startDate, endDate) => {
              SET start_date = EXCLUDED.start_date, moving_time = EXCLUDED.moving_time`,
             [user.name, activity.id, activityStart, activity.moving_time]
           );
-          console.log(`✅ Inserted/Updated activity ${activity.id} for ${user.name}`);
+          if (user.name === "Gabriel Beal") {
+            console.log(`✅ Inserted/Updated activity ${activity.id} for ${user.name} - Start Date: ${activityStart}, Moving Time: ${activity.moving_time}`);
+          }
         } catch (dbError) {
-          console.error(`❌ Error inserting/updating activity ${activity.id} for ${user.name}:`, dbError.message);
+          if (user.name === "Gabriel Beal") {
+            console.error(`❌ Error inserting/updating activity ${activity.id} for ${user.name}:`, dbError.message);
+          }
         }
       }
 
@@ -98,11 +111,15 @@ const fetchAndCacheActivities = async (user, startDate, endDate) => {
       "UPDATE authorized_users SET last_updated = NOW() WHERE name = $1",
       [user.name]
     );
-    console.log(`✅ Updated last_updated for ${user.name} to NOW()`);
+    if (user.name === "Gabriel Beal") {
+      console.log(`✅ Updated last_updated for ${user.name} to NOW()`);
+    }
 
     return allActivities;
   } catch (error) {
-    console.error(`❌ Error fetching activities for ${user.name}:`, error.message);
+    if (user.name === "Gabriel Beal") {
+      console.error(`❌ Error fetching activities for ${user.name}:`, error.message);
+    }
     return [];
   }
 };
@@ -144,12 +161,14 @@ app.get("/", async (req, res) => {
           const currentStartDate = new Date("2025-01-20").getTime() / 1000;
           const currentDate = Date.now() / 1000;
 
-          console.log(`🚀 Calling fetchAndCacheActivities for ${user.name} - Previous Period`);
+          if (user.name === "Gabriel Beal") {
+            console.log(`🚀 Calling fetchAndCacheActivities for ${user.name} - Previous Period: ${previousStartDate} to ${previousEndDate}`);
+            console.log(`🚀 Calling fetchAndCacheActivities for ${user.name} - Current Period: ${currentStartDate} to ${currentDate}`);
+          }
+
           const previousActivities = await fetchAndCacheActivities(user, previousStartDate, previousEndDate);
-          
-          console.log(`🚀 Calling fetchAndCacheActivities for ${user.name} - Current Period`);
           const currentActivities = await fetchAndCacheActivities(user, currentStartDate, currentDate);
-          
+
           const calculateWeeks = (startDate, endDate) => (endDate - startDate) / (7 * 24 * 60 * 60);
 
           const previousWeeksElapsed = calculateWeeks(previousStartDate, previousEndDate);
@@ -166,13 +185,18 @@ app.get("/", async (req, res) => {
             currentAverage: calculateAverage(currentActivities, currentWeeksElapsed),
           };
         } catch (error) {
-          console.error(`❌ Error processing user ${user.name}:`, error.message);
+          if (user.name === "Gabriel Beal") {
+            console.error(`❌ Error processing user ${user.name}:`, error.message);
+          }
           return { name: user.name, previousAverage: "0.00", currentAverage: "0.00" };
         }
       })
     );
 
-    console.log("📊 Final authorizedUsers object:", JSON.stringify(authorizedUsers, null, 2));
+    if (authorizedUsers.some(user => user.name === "Gabriel Beal")) {
+      console.log("📊 Final authorizedUsers object:", JSON.stringify(authorizedUsers, null, 2));
+    }
+
     res.render("index", { authorizedUsers });
   } catch (error) {
     console.error("❌ Error fetching authorized users:", error);
