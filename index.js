@@ -78,7 +78,6 @@ const fetchAndCacheActivities = async (user, startDate, endDate) => {
       const activities = response.data;
       if (user.name === "Gabriel Beal") {
         console.log(`🔍 Retrieved ${activities.length} activities for ${user.name}`);
-        console.log(`API Response: ${JSON.stringify(activities, null, 2)}`);
       }
 
       for (const activity of activities) {
@@ -91,9 +90,6 @@ const fetchAndCacheActivities = async (user, startDate, endDate) => {
              SET start_date = EXCLUDED.start_date, moving_time = EXCLUDED.moving_time`,
             [user.name, activity.id, activityStart, activity.moving_time]
           );
-          if (user.name === "Gabriel Beal") {
-            console.log(`✅ Inserted/Updated activity ${activity.id} for ${user.name} - Start Date: ${activityStart}, Moving Time: ${activity.moving_time}`);
-          }
         } catch (dbError) {
           if (user.name === "Gabriel Beal") {
             console.error(`❌ Error inserting/updating activity ${activity.id} for ${user.name}:`, dbError.message);
@@ -104,6 +100,11 @@ const fetchAndCacheActivities = async (user, startDate, endDate) => {
       allActivities = allActivities.concat(activities);
       hasMore = activities.length === 30;
       page++;
+    }
+
+    // Summarize the result in logs
+    if (user.name === "Gabriel Beal") {
+      console.log(`✅ Fetched and inserted ${allActivities.length} activities for ${user.name}`);
     }
 
     // Update last_updated timestamp in authorized_users after fetching all activities
