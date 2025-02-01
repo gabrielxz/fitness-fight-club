@@ -56,6 +56,9 @@ const fetchAndCacheActivities = async (user, startDate, endDate) => {
           new Date(endDate * 1000).toISOString(),
         ]
       );
+      if (user.name === "Gabriel Beal") {
+        console.log(`🔍 Retrieved ${activitiesResult.rows.length} cached activities for ${user.name}`);
+      }
       return activitiesResult.rows;
     }
 
@@ -76,30 +79,33 @@ const fetchAndCacheActivities = async (user, startDate, endDate) => {
       );
 
       const activities = response.data;
-      if (user.name === "Gabriel Beal") {
-        console.log(`🔍 Retrieved ${activities.length} activities for ${user.name}`);
-      }
-
-      for (const activity of activities) {
-        const activityStart = new Date(activity.start_date).toISOString();
-        try {
-          await pool.query(
-            `INSERT INTO user_activities (user_name, activity_id, start_date, moving_time) 
-             VALUES ($1, $2, $3, $4) 
-             ON CONFLICT (activity_id) DO UPDATE 
-             SET start_date = EXCLUDED.start_date, moving_time = EXCLUDED.moving_time`,
-            [user.name, activity.id, activityStart, activity.moving_time]
-          );
-        } catch (dbError) {
-          if (user.name === "Gabriel Beal") {
-            console.error(`❌ Error inserting/updating activity ${activity.id} for ${user.name}:`, dbError.message);
-          }
-        }
-      }
-
       allActivities = allActivities.concat(activities);
       hasMore = activities.length === 30;
       page++;
+    }
+
+    if (user.name === "Gabriel Beal") {
+      console.log(`✅ Fetched ${allActivities.length} activities for ${user.name}`);
+    }
+
+    for (const activity of allActivities) {
+      const activityStart = new Date(activity.start_date).toISOString();
+      try {
+        await pool.query(
+          `INSERT INTO user_activities (user_name, activity_id, start_date, moving_time) 
+           VALUES ($1, $2, $3, $4) 
+           ON CONFLICT (activity_id) DO UPDATE 
+           SET start_date = EXCLUDED.start_date, moving_time = EXCLUDED.moving_time`,
+          [user.name, activity.id, activityStart, activity.moving_time]
+        );
+        if (user.name === "Gabriel Beal") {
+          console.log(`✅ Inserted/Updated activity ${activity.id} for ${user.name}`);
+        }
+      } catch (dbError) {
+        if (user.name === "Gabriel Beal") {
+          console.error(`❌ Error inserting/updating activity ${activity.id} for ${user.name}:`, dbError.message);
+        }
+      }
     }
 
     // Summarize the result in logs
@@ -208,4 +214,3 @@ app.get("/", async (req, res) => {
 // Start the server
 app.listen(PORT, () => {
   console.log(`🚀 Server running on http://localhost:${PORT}`);
-});
