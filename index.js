@@ -19,7 +19,7 @@ const pool = new Pool({
 // Test database connection
 pool.query("SELECT NOW()", (err, res) => {
   if (err) {
-    console.error("Error connecting to database:", err);
+    console.error("❌ Error connecting to database:", err);
   } else {
     console.log("✅ Database connected:", res.rows[0]);
   }
@@ -74,13 +74,18 @@ const fetchAndCacheActivities = async (user, startDate, endDate) => {
 
       for (const activity of activities) {
         const activityStart = new Date(activity.start_date).toISOString();
-        await pool.query(
-          `INSERT INTO user_activities (user_name, activity_id, start_date, moving_time) 
-           VALUES ($1, $2, $3, $4) 
-           ON CONFLICT (activity_id) DO UPDATE 
-           SET start_date = EXCLUDED.start_date, moving_time = EXCLUDED.moving_time`,
-          [user.name, activity.id, activityStart, activity.moving_time]
-        );
+        try {
+          await pool.query(
+            `INSERT INTO user_activities (user_name, activity_id, start_date, moving_time) 
+             VALUES ($1, $2, $3, $4) 
+             ON CONFLICT (activity_id) DO UPDATE 
+             SET start_date = EXCLUDED.start_date, moving_time = EXCLUDED.moving_time`,
+            [user.name, activity.id, activityStart, activity.moving_time]
+          );
+          console.log(`✅ Inserted/Updated activity ${activity.id} for ${user.name}`);
+        } catch (dbError) {
+          console.error(`❌ Error inserting/updating activity ${activity.id} for ${user.name}:`, dbError.message);
+        }
       }
 
       allActivities = allActivities.concat(activities);
@@ -88,7 +93,7 @@ const fetchAndCacheActivities = async (user, startDate, endDate) => {
       page++;
     }
 
-    // Update last_updated timestamp in authorized_users **after** fetching all activities
+    // Update last_updated timestamp in authorized_users after fetching all activities
     await pool.query(
       "UPDATE authorized_users SET last_updated = NOW() WHERE name = $1",
       [user.name]
