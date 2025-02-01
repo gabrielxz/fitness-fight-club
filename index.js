@@ -52,7 +52,6 @@ const fetchAndCacheActivities = async (user, startDate, endDate) => {
           new Date(endDate * 1000).toISOString(),
         ]
       );
-      console.log(`📊 Cached data for ${user.name}:`, activitiesResult.rows);
       return activitiesResult.rows;
     }
 
@@ -71,20 +70,17 @@ const fetchAndCacheActivities = async (user, startDate, endDate) => {
       );
 
       const activities = response.data;
+      console.log(`🔍 Retrieved ${activities.length} activities for ${user.name}`);
+
       for (const activity of activities) {
         const activityStart = new Date(activity.start_date).toISOString();
-        try {
-          await pool.query(
-            `INSERT INTO user_activities (user_name, activity_id, start_date, moving_time) 
-            VALUES ($1, $2, $3, $4) 
-            ON CONFLICT (activity_id) DO UPDATE 
-            SET start_date = EXCLUDED.start_date, moving_time = EXCLUDED.moving_time`,
-            [user.name, activity.id, activityStart, activity.moving_time]
-          );
-          console.log(`✅ Inserted/Updated activity ${activity.id} for ${user.name}`);
-        } catch (error) {
-          console.error(`❌ Failed to insert activity ${activity.id} for ${user.name}:`, error.message);
-        }
+        await pool.query(
+          `INSERT INTO user_activities (user_name, activity_id, start_date, moving_time) 
+           VALUES ($1, $2, $3, $4) 
+           ON CONFLICT (activity_id) DO UPDATE 
+           SET start_date = EXCLUDED.start_date, moving_time = EXCLUDED.moving_time`,
+          [user.name, activity.id, activityStart, activity.moving_time]
+        );
       }
 
       allActivities = allActivities.concat(activities);
@@ -92,14 +88,12 @@ const fetchAndCacheActivities = async (user, startDate, endDate) => {
       page++;
     }
 
-    // Update last_updated timestamp in authorized_users
-    if (allActivities.length > 0) {
-      await pool.query(
-        "UPDATE authorized_users SET last_updated = NOW() WHERE name = $1",
-        [user.name]
-      );
-      console.log(`✅ Final update: last_updated set for ${user.name}`);
-    }
+    // Update last_updated timestamp in authorized_users **after** fetching all activities
+    await pool.query(
+      "UPDATE authorized_users SET last_updated = NOW() WHERE name = $1",
+      [user.name]
+    );
+    console.log(`✅ Updated last_updated for ${user.name} to NOW()`);
 
     return allActivities;
   } catch (error) {
@@ -114,7 +108,67 @@ app.get("/", async (req, res) => {
     const result = await pool.query(
       "SELECT DISTINCT name, access_token, refresh_token, expires_at FROM authorized_users"
     );
-    res.render("index", { users: result.rows });
+    const authorizedUsers = await Promise.all(
+      result.rows.map(async (user) => {
+        try {
+          user.name = user.name.trim();
+
+          if (user.expires_at < Date.now() / 1000) {
+            const refreshResponse = await axios.post(
+              "https://www.strava.com/oauth/token",
+              {
+                client_id: process.env.CLIENT_ID,
+                client_secret: process.env.CLIENT_SECRET,
+                grant_type: "refresh_token",
+                refresh_token: user.refresh_token,
+              }
+            );
+
+            user.access_token = refreshResponse.data.access_token;
+            user.refresh_token = refreshResponse.data.refresh_token;
+            user.expires_at = refreshResponse.data.expires_at;
+
+            await pool.query(
+              "UPDATE authorized_users SET access_token = $1, refresh_token = $2, expires_at = $3 WHERE name = $4",
+              [user.access_token, user.refresh_token, user.expires_at, user.name]
+            );
+          }
+
+          const previousStartDate = new Date("2024-10-07").getTime() / 1000;
+          const previousEndDate = new Date("2025-01-11").getTime() / 1000;
+          const currentStartDate = new Date("2025-01-20").getTime() / 1000;
+          const currentDate = Date.now() / 1000;
+
+          console.log(`🚀 Calling fetchAndCacheActivities for ${user.name} - Previous Period`);
+          const previousActivities = await fetchAndCacheActivities(user, previousStartDate, previousEndDate);
+          
+          console.log(`🚀 Calling fetchAndCacheActivities for ${user.name} - Current Period`);
+          const currentActivities = await fetchAndCacheActivities(user, currentStartDate, currentDate);
+          
+          const calculateWeeks = (startDate, endDate) => (endDate - startDate) / (7 * 24 * 60 * 60);
+
+          const previousWeeksElapsed = calculateWeeks(previousStartDate, previousEndDate);
+          const currentWeeksElapsed = calculateWeeks(currentStartDate, currentDate);
+
+          const calculateAverage = (activities, weeks) =>
+            weeks > 0 && activities.length > 0
+              ? (activities.reduce((sum, act) => sum + act.moving_time, 0) / 3600 / weeks).toFixed(2)
+              : "0.00";
+
+          return {
+            name: user.name,
+            previousAverage: calculateAverage(previousActivities, previousWeeksElapsed),
+            currentAverage: calculateAverage(currentActivities, currentWeeksElapsed),
+          };
+        } catch (error) {
+          console.error(`❌ Error processing user ${user.name}:`, error.message);
+          return { name: user.name, previousAverage: "0.00", currentAverage: "0.00" };
+        }
+      })
+    );
+
+    console.log("📊 Final authorizedUsers object:", JSON.stringify(authorizedUsers, null, 2));
+    res.render("index", { authorizedUsers });
   } catch (error) {
     console.error("❌ Error fetching authorized users:", error);
     res.status(500).send("Error fetching authorized users");
