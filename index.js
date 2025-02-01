@@ -25,43 +25,51 @@ pool.query("SELECT NOW()", (err, res) => {
   }
 });
 
-// Fetch and cache activities
-const fetchAndCacheActivities = async (user, startDate, endDate) => {
+// Fetch and cache activities with separate behavior for previous and current periods
+const fetchAndCacheActivities = async (user, startDate, endDate, isCurrentPeriod = false) => {
   try {
-    const fiveMinutesAgo = Date.now() / 1000 - 300; // 5 minutes ago
+    // For non-current period data, check if cached data is fresh.
+    if (!isCurrentPeriod) {
+      const fiveMinutesAgo = Date.now() / 1000 - 300; // 5 minutes ago
 
-    // Check last update time for the user
-    const result = await pool.query(
-      "SELECT last_updated FROM authorized_users WHERE name = $1",
-      [user.name]
-    );
-    const lastUpdated = result.rows[0]?.last_updated
-      ? new Date(result.rows[0].last_updated).getTime() / 1000
-      : 0;
-
-    if (user.name === "Gabriel Beal") {
-      console.log(`🔍 Checking last_updated for ${user.name}: ${lastUpdated}, Five minutes ago: ${fiveMinutesAgo}`);
-    }
-
-    // If the last update was within the last 5 minutes, return cached data
-    if (lastUpdated >= fiveMinutesAgo) {
-      if (user.name === "Gabriel Beal") {
-        console.log(`🟢 Using cached data for ${user.name}.`);
-      }
-      const activitiesResult = await pool.query(
-        "SELECT moving_time, start_date FROM user_activities WHERE user_name = $1 AND start_date >= $2 AND start_date <= $3",
-        [
-          user.name,
-          new Date(startDate * 1000).toISOString(),
-          new Date(endDate * 1000).toISOString(),
-        ]
+      // Check last update time for the user
+      const result = await pool.query(
+        "SELECT last_updated FROM authorized_users WHERE name = $1",
+        [user.name]
       );
+      const lastUpdated = result.rows[0]?.last_updated
+        ? new Date(result.rows[0].last_updated).getTime() / 1000
+        : 0;
+
       if (user.name === "Gabriel Beal") {
-        console.log(`🔍 Retrieved ${activitiesResult.rows.length} cached activities for ${user.name}`);
+        console.log(
+          `🔍 Checking last_updated for ${user.name}: ${lastUpdated}, Five minutes ago: ${fiveMinutesAgo}`
+        );
       }
-      return activitiesResult.rows;
+
+      // If the last update was within the last 5 minutes, return cached data
+      if (lastUpdated >= fiveMinutesAgo) {
+        if (user.name === "Gabriel Beal") {
+          console.log(`🟢 Using cached data for ${user.name}.`);
+        }
+        const activitiesResult = await pool.query(
+          "SELECT moving_time, start_date FROM user_activities WHERE user_name = $1 AND start_date >= $2 AND start_date <= $3",
+          [
+            user.name,
+            new Date(startDate * 1000).toISOString(),
+            new Date(endDate * 1000).toISOString(),
+          ]
+        );
+        if (user.name === "Gabriel Beal") {
+          console.log(
+            `🔍 Retrieved ${activitiesResult.rows.length} cached activities for ${user.name}`
+          );
+        }
+        return activitiesResult.rows;
+      }
     }
 
+    // For current period or stale cache, fetch fresh data from Strava
     if (user.name === "Gabriel Beal") {
       console.log(`🔄 Fetching fresh data for ${user.name}.`);
     }
@@ -88,6 +96,7 @@ const fetchAndCacheActivities = async (user, startDate, endDate) => {
       console.log(`✅ Fetched ${allActivities.length} activities for ${user.name}`);
     }
 
+    // Insert or update each activity in the database
     for (const activity of allActivities) {
       const activityStart = new Date(activity.start_date).toISOString();
       try {
@@ -103,23 +112,27 @@ const fetchAndCacheActivities = async (user, startDate, endDate) => {
         }
       } catch (dbError) {
         if (user.name === "Gabriel Beal") {
-          console.error(`❌ Error inserting/updating activity ${activity.id} for ${user.name}:`, dbError.message);
+          console.error(
+            `❌ Error inserting/updating activity ${activity.id} for ${user.name}:`,
+            dbError.message
+          );
         }
       }
     }
 
-    // Summarize the result in logs
     if (user.name === "Gabriel Beal") {
       console.log(`✅ Fetched and inserted ${allActivities.length} activities for ${user.name}`);
     }
 
-    // Update last_updated timestamp in authorized_users after fetching all activities
-    await pool.query(
-      "UPDATE authorized_users SET last_updated = NOW() WHERE name = $1",
-      [user.name]
-    );
-    if (user.name === "Gabriel Beal") {
-      console.log(`✅ Updated last_updated for ${user.name} to NOW()`);
+    // Update last_updated timestamp only for non-current period queries
+    if (!isCurrentPeriod) {
+      await pool.query(
+        "UPDATE authorized_users SET last_updated = NOW() WHERE name = $1",
+        [user.name]
+      );
+      if (user.name === "Gabriel Beal") {
+        console.log(`✅ Updated last_updated for ${user.name} to NOW()`);
+      }
     }
 
     return allActivities;
@@ -142,6 +155,7 @@ app.get("/", async (req, res) => {
         try {
           user.name = user.name.trim();
 
+          // Refresh access token if expired
           if (user.expires_at < Date.now() / 1000) {
             const refreshResponse = await axios.post(
               "https://www.strava.com/oauth/token",
@@ -163,20 +177,37 @@ app.get("/", async (req, res) => {
             );
           }
 
+          // Define time ranges
           const previousStartDate = new Date("2024-10-07").getTime() / 1000;
           const previousEndDate = new Date("2025-01-11").getTime() / 1000;
           const currentStartDate = new Date("2025-01-20").getTime() / 1000;
           const currentDate = Date.now() / 1000;
 
           if (user.name === "Gabriel Beal") {
-            console.log(`🚀 Calling fetchAndCacheActivities for ${user.name} - Previous Period: ${previousStartDate} to ${previousEndDate}`);
-            console.log(`🚀 Calling fetchAndCacheActivities for ${user.name} - Current Period: ${currentStartDate} to ${currentDate}`);
+            console.log(
+              `🚀 Calling fetchAndCacheActivities for ${user.name} - Previous Period: ${previousStartDate} to ${previousEndDate}`
+            );
+            console.log(
+              `🚀 Calling fetchAndCacheActivities for ${user.name} - Current Period: ${currentStartDate} to ${currentDate}`
+            );
           }
 
-          const previousActivities = await fetchAndCacheActivities(user, previousStartDate, previousEndDate);
-          const currentActivities = await fetchAndCacheActivities(user, currentStartDate, currentDate);
+          // Use caching for previous period; always fetch for the current period
+          const previousActivities = await fetchAndCacheActivities(
+            user,
+            previousStartDate,
+            previousEndDate,
+            false
+          );
+          const currentActivities = await fetchAndCacheActivities(
+            user,
+            currentStartDate,
+            currentDate,
+            true
+          );
 
-          const calculateWeeks = (startDate, endDate) => (endDate - startDate) / (7 * 24 * 60 * 60);
+          const calculateWeeks = (startDate, endDate) =>
+            (endDate - startDate) / (7 * 24 * 60 * 60);
 
           const previousWeeksElapsed = calculateWeeks(previousStartDate, previousEndDate);
           const currentWeeksElapsed = calculateWeeks(currentStartDate, currentDate);
@@ -200,7 +231,7 @@ app.get("/", async (req, res) => {
       })
     );
 
-    if (authorizedUsers.some(user => user.name === "Gabriel Beal")) {
+    if (authorizedUsers.some((user) => user.name === "Gabriel Beal")) {
       console.log("📊 Final authorizedUsers object:", JSON.stringify(authorizedUsers, null, 2));
     }
 
