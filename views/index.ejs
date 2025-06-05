@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Fitness Fight Club: You vs You</title>
+  <title>Fitness Fight Club: Leaderboard</title>
   <link rel="stylesheet" href="/css/styles.css">
   <style>
     body {
@@ -28,7 +28,7 @@
     }
 
     .container {
-      max-width: 800px;
+      max-width: 1200px;
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
@@ -44,40 +44,92 @@
       font-size: 1.2rem;
       box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
       transition: transform 0.2s;
+      background-color: #fff;
+      position: relative;
     }
 
     .box:hover {
       transform: scale(1.05);
     }
 
-    .green {
-      background-color: #d4edda;
-      border: 1px solid #c3e6cb;
-      color: #155724;
+    .gold {
+      border: 3px solid gold;
     }
-
-    .red {
-      background-color: #f8d7da;
-      border: 1px solid #f5c6cb;
-      color: #721c24;
+    .silver {
+      border: 3px solid silver;
+    }
+    .bronze {
+      border: 3px solid #cd7f32;
     }
 
     .emoji {
       font-size: 2rem;
       margin-bottom: 10px;
     }
+
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 10px;
+    }
+
+    .badge {
+      font-size: 1.5rem;
+      margin: 5px;
+      opacity: 0.3;
+      position: relative;
+    }
+
+    .badge.earned {
+      opacity: 1;
+    }
+
+    .badge:hover::after {
+      content: attr(data-tooltip);
+      position: absolute;
+      bottom: 125%;
+      left: 50%;
+      transform: translateX(-50%);
+      background-color: #333;
+      color: #fff;
+      padding: 5px;
+      border-radius: 5px;
+      white-space: nowrap;
+      font-size: 0.9rem;
+      z-index: 1;
+    }
   </style>
 </head>
 <body>
-  <h1 class="title">Fitness Fight Club: You vs You <span>🏋️‍♂️🤼‍♀️💪</span></h1>
+  <h1 class="title">Fitness Fight Club: Leaderboard <span>🔥💪🏆</span></h1>
   <div class="container">
     <% if (authorizedUsers && authorizedUsers.length > 0) { %>
-      <% authorizedUsers.forEach(function(user) { %>
-        <div class="box <%= parseFloat(user.currentAverage) > parseFloat(user.previousAverage) ? 'green' : 'red' %>">
+      <% const sortedUsers = authorizedUsers.slice().sort((a, b) => b.score - a.score); %>
+      <% sortedUsers.forEach(function(user, index) { %>
+        <% let rankClass = ''; %>
+        <% if (index === 0) rankClass = 'gold'; else if (index === 1) rankClass = 'silver'; else if (index === 2) rankClass = 'bronze'; %>
+        <div class="box <%= rankClass %>">
           <div class="emoji">🏃‍♂️</div>
           <strong><%= user.name %></strong><br>
-          <p>Previous Average: <strong><%= user.previousAverage %></strong> hours/week</p>
-          <p>Current Average: <strong><%= user.currentAverage %></strong> hours/week</p>
+          <p><strong>Score:</strong> <%= user.score %> points</p>
+          <p><strong>This Week:</strong> <%= user.weeklyHours %> hrs</p>
+          <div class="badges">
+            <% const allBadges = [
+              { emoji: "🏃‍♂️", name: "Double Dip", tooltip: "2+ workouts in a day" },
+              { emoji: "🏔", name: "Mountain Goat", tooltip: ">500ft elevation gain" },
+              { emoji: "⏱", name: "Endurance Beast", tooltip: ">2 hour workout" },
+              { emoji: "🌙", name: "Moonlight Mover", tooltip: "Workout after 9pm" },
+              { emoji: "🌅", name: "Sunrise Sprinter", tooltip: "Workout before 6am" },
+              { emoji: "🎯", name: "Streak Master", tooltip: "7-day workout streak" },
+              { emoji: "🎁", name: "Random Bonus", tooltip: "Loot reward" },
+              { emoji: "🧙", name: "Secret Mission", tooltip: "Special challenge" },
+            ]; %>
+            <% allBadges.forEach(function(badge) { %>
+              <% const earned = user.badges && user.badges.includes(badge.name); %>
+              <div class="badge <%= earned ? 'earned' : '' %>" data-tooltip="<%= badge.tooltip %>"><%= badge.emoji %></div>
+            <% }); %>
+          </div>
         </div>
       <% }); %>
     <% } else { %>
