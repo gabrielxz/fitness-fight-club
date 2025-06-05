@@ -53,13 +53,13 @@
     }
 
     .gold {
-      border: 3px solid gold;
+      border: 6px solid gold;
     }
     .silver {
-      border: 3px solid silver;
+      border: 6px solid silver;
     }
     .bronze {
-      border: 3px solid #cd7f32;
+      border: 6px solid #cd7f32;
     }
 
     .emoji {
@@ -124,6 +124,12 @@
               { emoji: "🎯", name: "Streak Master", tooltip: "7-day workout streak" },
               { emoji: "🎁", name: "Random Bonus", tooltip: "Loot reward" },
               { emoji: "🧙", name: "Secret Mission", tooltip: "Special challenge" },
+              { emoji: "🚴", name: "Cross-Trainer", tooltip: "3+ activity types in a week" },
+              { emoji: "🌀", name: "Speed Demon", tooltip: ">10mph avg speed" },
+              { emoji: "🌍", name: "Globetrotter", tooltip: ">10 mile workout" },
+              { emoji: "💥", name: "Power Hour", tooltip: ">600 calories burned" },
+              { emoji: "📸", name: "Photo Finish", tooltip: "Post a selfie after your workout" },
+              { emoji: "❓", name: "Secret Badge", tooltip: "?" },
             ]; %>
             <% allBadges.forEach(function(badge) { %>
               <% const earned = user.badges && user.badges.includes(badge.name); %>
