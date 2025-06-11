@@ -37,41 +37,57 @@ async function evaluateBadges(userName, weekStart, activities) {
   let streakDays = new Set();
   let longWalkMiles = 0;
   let longBikeMiles = 0;
-  let caloriesBurned = 0;
   let lunchBreaks = 0;
   let liftingWorkouts = 0;
   let totalHours = 0;
   let hasPhoto = false;
   let longestRunMiles = 0;
+  let powerHourAchieved = false;
   const teamSports = new Set(["Soccer", "Basketball", "Football", "Ultimate", "Volleyball", "Hockey", "Rugby"]);
   const teamSportsPlayed = new Set();
 
+  const dailyCounts = {};
+
   for (const activity of activities) {
     const localStart = new Date(activity.start_date_local);
+    const dateKey = localStart.toISOString().split("T")[0];
     const hour = localStart.getHours();
-    const minutes = localStart.getMinutes();    
+    const minutes = localStart.getMinutes();
     const distanceMiles = (activity.distance || 0) / 1609.34;
     const durationMin = activity.moving_time / 60;
     const durationHrs = activity.moving_time / 3600;
+    const kJ = activity.kilojoules || 0;
+
+    // Triple Dip logic setup
+    dailyCounts[dateKey] = (dailyCounts[dateKey] || 0) + 1;
 
     activityTypes.add(activity.type);
     totalHours += durationHrs;
+
     if (activity.type.toLowerCase().includes("yoga")) totalYogaMinutes += durationMin;
     if (hour >= 21) post9PM = true;
     if (hour < 6) pre6AM = true;
     if (activity.moving_time >= 7200) longWorkout = true;
-    streakDays.add(localStart.toISOString().split("T")[0]);
+
+    streakDays.add(dateKey);
+
     if (activity.type === "Walk") longWalkMiles += distanceMiles;
     if (activity.type === "Ride") longBikeMiles += distanceMiles;
     if (activity.type === "Run" && distanceMiles > longestRunMiles) longestRunMiles = distanceMiles;
+
     if (["WeightTraining", "Workout", "Crossfit"].includes(activity.type)) liftingWorkouts++;
     if (teamSports.has(activity.type)) teamSportsPlayed.add(activity.type);
-    if ((hour === 11 && minutes >= 30) || (hour === 12) || (hour === 13 && minutes <= 30)) lunchBreaks++;
-    caloriesBurned += activity.kilojoules || 0;
+
+    if ((hour === 11 && minutes >= 30) || (hour === 12) || (hour === 13 && minutes <= 30)) {
+      lunchBreaks++;
+    }
+
+    if (kJ >= 600) powerHourAchieved = true;
+
     if ((activity.photos?.count || 0) > 0) hasPhoto = true;
   }
 
-  if (activities.length >= 3) earnedBadges.push("Triple Dip");
+  if (Object.values(dailyCounts).some(count => count >= 3)) earnedBadges.push("Triple Dip");
   if (activities.some(a => a.total_elevation_gain > 500)) earnedBadges.push("Mountain Goat");
   if (longWorkout) earnedBadges.push("Endurance Beast");
   if (post9PM) earnedBadges.push("Moonlight Mover");
@@ -80,7 +96,7 @@ async function evaluateBadges(userName, weekStart, activities) {
   if (activityTypes.size >= 4) earnedBadges.push("Cross-Trainer");
   if (activities.some(a => (a.distance / (a.moving_time || 1)) * 2.23694 > 10)) earnedBadges.push("Speed Demon");
   if (activities.some(a => (a.distance || 0) > 16093.4)) earnedBadges.push("Globetrotter");
-  if (caloriesBurned >= 600) earnedBadges.push("Power Hour");
+  if (powerHourAchieved) earnedBadges.push("Power Hour");
   if (totalYogaMinutes >= 60) earnedBadges.push("Zen Master");
   if (longWalkMiles >= 20) earnedBadges.push("High Mileage Walker");
   if (longBikeMiles >= 60) earnedBadges.push("Quadzilla");
@@ -100,6 +116,7 @@ async function evaluateBadges(userName, weekStart, activities) {
     );
   }
 }
+
 
 async function syncWeeklyPoints() {
   const usersResult = await pool.query("SELECT name, access_token, refresh_token, expires_at FROM authorized_users");
