@@ -102,11 +102,36 @@ async function evaluateBadges(userName, weekStart, activities) {
 }
 
 async function syncWeeklyPoints() {
-  const usersResult = await pool.query("SELECT name, access_token FROM authorized_users");
+  const usersResult = await pool.query("SELECT name, access_token, refresh_token, expires_at FROM authorized_users");
   const users = usersResult.rows;
   const now = Date.now();
 
   for (const user of users) {
+    // 🔁 Refresh access token if expired
+    if (user.expires_at < Math.floor(now / 1000)) {
+      try {
+        const refreshResponse = await axios.post("https://www.strava.com/oauth/token", {
+          client_id: process.env.CLIENT_ID,
+          client_secret: process.env.CLIENT_SECRET,
+          grant_type: "refresh_token",
+          refresh_token: user.refresh_token,
+        });
+
+        user.access_token = refreshResponse.data.access_token;
+        user.refresh_token = refreshResponse.data.refresh_token;
+        user.expires_at = refreshResponse.data.expires_at;
+
+        await pool.query(
+          `UPDATE authorized_users SET access_token = $1, refresh_token = $2, expires_at = $3 WHERE name = $4`,
+          [user.access_token, user.refresh_token, user.expires_at, user.name]
+        );
+        console.log(`🔁 Refreshed access token for ${user.name}`);
+      } catch (err) {
+        console.error(`❌ Failed to refresh token for ${user.name}:`, err.message);
+        continue; // Skip user if we can't refresh their token
+      }
+    }
+
     const weekStart = getWeekStart(now);
     const weekStartUnix = Math.floor(new Date(weekStart).getTime() / 1000);
     const nowUnix = Math.floor(now / 1000);
@@ -142,6 +167,7 @@ async function syncWeeklyPoints() {
     await evaluateBadges(user.name, weekStart, allActivities);
   }
 }
+
 
 // Handle Strava OAuth exchange_token route
 app.get("/exchange_token", async (req, res) => {
