@@ -157,11 +157,11 @@
         { emoji: "👣", name: "High Mileage Walker", tooltip: "Walk 20 miles in one week" },
         { emoji: "🚴", name: "Quadzilla", tooltip: "Bike 60 miles in one week" },
         { emoji: "🏃", name: "Half Marathon", tooltip: "Run 13 miles in one workout" },
-        { emoji: "🏋️‍♂️", name: "Meathead", tooltip: "3+ Weight Training, Workout, or Crossfit" },
+        { emoji: "🏋️‍♂️", name: "Meathead", tooltip: "3+ Weight Training, or Crossfit" },
         { emoji: "🧢", name: "Pickup Pro", tooltip: "Play 2 sports in one week" },
         { emoji: "🥪", name: "Lunch Break Legend", tooltip: "Workout 3+ times 11:30–1:30" },
         { emoji: "🕰", name: "Those extras don't count, but...", tooltip: "Log 15+ hours in a week" },
-        { emoji: "🏅", name: "Badge Master", tooltip: "First person to earn 10 badges" }
+        { emoji: "🏅", name: "Badge Master", tooltip: "First person to earn 10+ badges" }
       ].forEach(badge => { %>
         <div class="badge-tooltip" onclick="toggleTooltip(this)">
           <span style="font-size: 1.6em; margin-right: 5px;"><%= badge.emoji %></span>
@@ -172,6 +172,23 @@
       <% }) %>
     </div>
   </div>
+
+  <section style="max-width: 950px; margin: 50px auto 80px; padding: 30px; background: #fdfaf6; border: 2px dashed #f38b00; border-radius: 15px; box-shadow: 0 4px 12px rgba(0,0,0,0.08);">
+    <h2 style="text-align: center; font-size: 1.8em; margin-bottom: 20px;">✨🏃 Challenge Info & Fun Stuff 🎉🔥</h2>
+    <ul style="list-style: none; padding: 0; font-size: 1.1em; line-height: 1.8;">
+      <li>💪 <strong>1 point per hour</strong> of exercise logged each week (up to 10 hours = 10 points).</li>
+      <li>🏅 <strong>6 bonus points</strong> for every unique badge you earn—badges only unlock once!</li>
+      <li>📈 Leaderboard ranks participants by their <strong>combined score</strong> (hours + badges).</li>
+      <li>⏰ Data updates automatically <strong>every hour at :55</strong> from Strava.</li>
+      <li>🗓 Weeks run <strong>Monday 12:00am → Sunday 11:59pm</strong>.</li>
+      <li>📅 The fun begins <strong>Monday, June 16th</strong> and runs for <strong>3 full months</strong>.</li>
+      <li>🎁 The winner gets a <strong>surprise Cameo</strong> of my choosing (probably amazing).</li>
+      <li>🛠️ Glitches? Questions? <strong>Just text or email me</strong>-I got you.</li>
+      <li>🔗 Only workouts logged in <strong>Strava</strong> are tracked. Be sure to sync other apps!</li>
+      <li>⏱️ Most badges require a workout to be at least <strong>15 minutes</strong> long.</li>
+    </ul>
+  </section>
+  
 
   <script>
     function toggleTooltip(el) {
