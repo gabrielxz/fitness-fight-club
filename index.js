@@ -252,7 +252,8 @@ app.get("/exchange_token", async (req, res) => {
       client_id: process.env.CLIENT_ID,
       client_secret: process.env.CLIENT_SECRET,
       code,
-      grant_type: "authorization_code"
+      grant_type: "authorization_code",
+      redirect_uri: process.env.REDIRECT_URI // MUST match Heroku config and link
     });
 
     const { access_token, refresh_token, expires_at, athlete } = response.data;
@@ -268,10 +269,11 @@ app.get("/exchange_token", async (req, res) => {
 
     res.redirect("/");
   } catch (err) {
-    console.error("❌ Error exchanging Strava token:", err.message);
+    console.error("❌ Strava token exchange error:", err.response?.data || err.message);
     res.status(500).send("Authorization failed.");
   }
 });
+
 
 
 // Start the server
