@@ -16,9 +16,26 @@
       align-items: center;
     }
 
+    .header {
+      width: 100%;
+      display: flex;
+      justify-content: flex-end;
+      padding: 10px 20px;
+    }
+
+    .auth-button {
+      padding: 8px 16px;
+      background-color: #ff6b6b;
+      color: white;
+      text-decoration: none;
+      border-radius: 5px;
+      font-weight: bold;
+      font-size: 0.9rem;
+    }
+
     .title {
       font-size: 3rem;
-      margin: 20px 0;
+      margin: 10px 0;
       text-align: center;
       color: #333;
     }
@@ -102,6 +119,9 @@
   </style>
 </head>
 <body>
+  <div class="header">
+    <a href="/authorize" class="auth-button">Join the Challenge</a>
+  </div>
   <h1 class="title">Fitness Fight Club: Leaderboard <span>🔥💪🏆</span></h1>
   <div class="container">
     <% if (authorizedUsers && authorizedUsers.length > 0) { %>
@@ -116,20 +136,26 @@
           <p><strong>This Week:</strong> <%= user.weeklyHours %> hrs</p>
           <div class="badges">
             <% const allBadges = [
-              { emoji: "🏃‍♂️", name: "Double Dip", tooltip: "2+ workouts in a day" },
+              { emoji: "🏃‍♂️", name: "Triple Dip", tooltip: "3+ workouts in a day" },
               { emoji: "🏔", name: "Mountain Goat", tooltip: ">500ft elevation gain" },
               { emoji: "⏱", name: "Endurance Beast", tooltip: ">2 hour workout" },
               { emoji: "🌙", name: "Moonlight Mover", tooltip: "Workout after 9pm" },
               { emoji: "🌅", name: "Sunrise Sprinter", tooltip: "Workout before 6am" },
               { emoji: "🎯", name: "Streak Master", tooltip: "7-day workout streak" },
-              { emoji: "🎁", name: "Random Bonus", tooltip: "Loot reward" },
-              { emoji: "🧙", name: "Secret Mission", tooltip: "Special challenge" },
-              { emoji: "🚴", name: "Cross-Trainer", tooltip: "3+ activity types in a week" },
+              { emoji: "🔄", name: "Cross-Trainer", tooltip: "4+ activity types in a week" },
               { emoji: "🌀", name: "Speed Demon", tooltip: ">10mph avg speed" },
               { emoji: "🌍", name: "Globetrotter", tooltip: ">10 mile workout" },
-              { emoji: "💥", name: "Power Hour", tooltip: ">600 calories burned" },
-              { emoji: "📸", name: "Photo Finish", tooltip: "Post a selfie after your workout" },
-              { emoji: "❓", name: "Secret Badge", tooltip: "?" },
+              { emoji: "⚡", name: "Power Hour", tooltip: ">600 calories burned in 1 hour" },
+              { emoji: "📸", name: "Photo Finish", tooltip: "Attach a selfie to your workout" },
+              { emoji: "🧘", name: "Zen Master", tooltip: "Log 1 hour of yoga workout(s) in one week" },
+              { emoji: "👣", name: "High Mileage Walker", tooltip: "Walk 20 miles in one week" },
+              { emoji: "🚴", name: "Quadzilla", tooltip: "Bike 60 miles in one week" },
+              { emoji: "🏃", name: "Half Marathon", tooltip: "Run 13 miles in one workout" },
+              { emoji: "🏋️‍♂️", name: "Meathead", tooltip: "Log 3+ lifting-style workouts (Weight Training, Workout, or Crossfit) in one week" },
+              { emoji: "🧢", name: "Pickup Pro", tooltip: "Play two team sports in one week" },
+              { emoji: "🏅", name: "Badge Master", tooltip: "First person to get 10 badges" },
+              { emoji: "🥪", name: "Lunch Break Legend", tooltip: "Log a workout between 11:30 AM and 1:30 PM, 3+ times in a week" },
+              { emoji: "🕰", name: "Those extras don't count, but...", tooltip: "Log 15 total hours of workouts in one week" }
             ]; %>
             <% allBadges.forEach(function(badge) { %>
               <% const earned = user.badges && user.badges.includes(badge.name); %>
