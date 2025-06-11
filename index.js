@@ -229,6 +229,107 @@ app.get("/test-sync", async (req, res) => {
   res.send("✅ Weekly points and badges synced.");
 });
 
+//TEST Badge Route
+app.get("/test-badges", async (req, res) => {
+  const userName = "Test User";
+  const weekStart = getWeekStart(Date.now());
+
+  const baseDate = new Date();
+  baseDate.setUTCHours(13, 0, 0, 0); // Start at 1 PM UTC for mid-day workouts
+
+  const makeActivity = (offsetHours, overrides = {}) => ({
+    start_date_local: new Date(baseDate.getTime() + offsetHours * 3600 * 1000).toISOString(),
+    moving_time: 3600,
+    distance: 16093.5, // >10 miles
+    type: "Run",
+    total_elevation_gain: 600,
+    kilojoules: 700,
+    photos: { count: 1 },
+    ...overrides
+  });
+
+  const activities = [
+    // 3 workouts in one day
+    makeActivity(0),
+    makeActivity(2),
+    makeActivity(4),
+
+    // Moonlight Mover (after 9pm)
+    makeActivity(9, { start_date_local: new Date(baseDate.setHours(21)).toISOString() }),
+
+    // Sunrise Sprinter (before 6am)
+    makeActivity(-8, { start_date_local: new Date(baseDate.setHours(5)).toISOString() }),
+
+    // Yoga activity
+    makeActivity(6, { type: "Yoga", moving_time: 3600 }),
+
+    // Fast Ride
+    makeActivity(7, {
+      type: "Ride",
+      moving_time: 1800, // 30 minutes
+      distance: 8046.72, // 5 miles => 10 mph
+    }),
+
+    // Walks totaling 20+ miles
+    makeActivity(10, { type: "Walk", distance: 16093.4 }),
+    makeActivity(11, { type: "Walk", distance: 16093.4 }),
+
+    // Bike 60+ miles
+    makeActivity(12, { type: "Ride", distance: 96560 }),
+
+    // Half Marathon
+    makeActivity(13, { type: "Run", distance: 21097.5 }),
+
+    // Weight training x3
+    makeActivity(14, { type: "WeightTraining" }),
+    makeActivity(15, { type: "Workout" }),
+    makeActivity(16, { type: "Crossfit" }),
+
+    // Two different team sports
+    makeActivity(17, { type: "Soccer" }),
+    makeActivity(18, { type: "Basketball" }),
+
+    // Lunch Break workouts x3
+    makeActivity(19, {
+      start_date_local: new Date().setHours(11, 45, 0, 0),
+    }),
+    makeActivity(20, {
+      start_date_local: new Date().setHours(12, 0, 0, 0),
+    }),
+    makeActivity(21, {
+      start_date_local: new Date().setHours(13, 15, 0, 0),
+    }),
+
+    // Long workout (2+ hours)
+    makeActivity(22, { moving_time: 7201 }),
+
+    // Push past 15 hours
+    makeActivity(23, { moving_time: 7200 }),
+    makeActivity(24, { moving_time: 7200 }),
+  ];
+
+  // Clear previous badges and points
+  await pool.query("DELETE FROM user_badges WHERE user_name = $1", [userName]);
+  await pool.query("DELETE FROM user_points WHERE user_name = $1", [userName]);
+
+  // Award points and evaluate badges
+  const totalSeconds = activities.reduce((sum, act) => sum + act.moving_time, 0);
+  const totalHours = Math.min(10, totalSeconds / 3600);
+
+  await pool.query(
+    `INSERT INTO user_points (user_name, week_start, points)
+     VALUES ($1, $2, $3)
+     ON CONFLICT (user_name, week_start) DO UPDATE
+     SET points = $3, updated_at = NOW()`,
+    [userName, weekStart, totalHours]
+  );
+
+  await evaluateBadges(userName, weekStart, activities);
+
+  res.send("✅ Test User added with all badges.");
+});
+
+
 // Leaderboard route
 app.get("/", async (req, res) => {
   try {
