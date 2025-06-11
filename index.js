@@ -47,9 +47,9 @@ async function evaluateBadges(userName, weekStart, activities) {
   const teamSportsPlayed = new Set();
 
   for (const activity of activities) {
-    const start = new Date(activity.start_date);
-    const hour = start.getUTCHours();
-    const minutes = start.getUTCMinutes();
+    const localStart = new Date(activity.start_date_local);
+    const hour = localStart.getHours();
+    const minutes = localStart.getMinutes();    
     const distanceMiles = (activity.distance || 0) / 1609.34;
     const durationMin = activity.moving_time / 60;
     const durationHrs = activity.moving_time / 3600;
