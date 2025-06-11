@@ -60,7 +60,7 @@ async function evaluateBadges(userName, weekStart, activities) {
     if (hour >= 21) post9PM = true;
     if (hour < 6) pre6AM = true;
     if (activity.moving_time >= 7200) longWorkout = true;
-    streakDays.add(start.toISOString().split("T")[0]);
+    streakDays.add(localStart.toISOString().split("T")[0]);
     if (activity.type === "Walk") longWalkMiles += distanceMiles;
     if (activity.type === "Ride") longBikeMiles += distanceMiles;
     if (activity.type === "Run" && distanceMiles > longestRunMiles) longestRunMiles = distanceMiles;
