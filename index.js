@@ -242,6 +242,38 @@ app.get("/", async (req, res) => {
   }
 });
 
+// Handle Strava OAuth exchange_token route
+app.get("/exchange_token", async (req, res) => {
+  const code = req.query.code;
+  if (!code) return res.status(400).send("Missing authorization code.");
+
+  try {
+    const response = await axios.post("https://www.strava.com/oauth/token", {
+      client_id: process.env.CLIENT_ID,
+      client_secret: process.env.CLIENT_SECRET,
+      code,
+      grant_type: "authorization_code"
+    });
+
+    const { access_token, refresh_token, expires_at, athlete } = response.data;
+    const userName = `${athlete.firstname} ${athlete.lastname}`;
+
+    await pool.query(
+      `INSERT INTO authorized_users (name, access_token, refresh_token, expires_at)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (name) DO UPDATE
+       SET access_token = $2, refresh_token = $3, expires_at = $4`,
+      [userName, access_token, refresh_token, expires_at]
+    );
+
+    res.redirect("/");
+  } catch (err) {
+    console.error("❌ Error exchanging Strava token:", err.message);
+    res.status(500).send("Authorization failed.");
+  }
+});
+
+
 // Start the server
 app.listen(PORT, () => {
   console.log(`🚀 Server running on http://localhost:${PORT}`);
