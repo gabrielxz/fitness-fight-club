@@ -125,7 +125,8 @@
               "Meathead": { emoji: "🏋️‍♂️", tooltip: "3+ Weight Training or Crossfit" },
               "Pickup Pro": { emoji: "🧢", tooltip: "Play 2 sports in one week" },
               "Lunch Break Legend": { emoji: "🥪", tooltip: "Workout 3+ times 11:30–1:30" },
-              "Those extras don't count, but...": { emoji: "🕰", tooltip: "Log 15+ hours in a week" }
+              "Those extras don't count, but...": { emoji: "🕰", tooltip: "Log 15+ hours in a week" },
+              "Badge Master": { emoji: "🏅", tooltip: "First person to earn 10+ badges" },
             }[badge] || { emoji: "❓", tooltip: badge } %>
             <div class="badge-tooltip" onclick="toggleTooltip(this)">
               <span><%= badgeInfo.emoji %></span>
@@ -159,7 +160,8 @@
         { emoji: "🏋️‍♂️", name: "Meathead", tooltip: "3+ Weight Training, Workout, or Crossfit" },
         { emoji: "🧢", name: "Pickup Pro", tooltip: "Play 2 sports in one week" },
         { emoji: "🥪", name: "Lunch Break Legend", tooltip: "Workout 3+ times 11:30–1:30" },
-        { emoji: "🕰", name: "Those extras don't count, but...", tooltip: "Log 15+ hours in a week" }
+        { emoji: "🕰", name: "Those extras don't count, but...", tooltip: "Log 15+ hours in a week" },
+        { emoji: "🏅", name: "Badge Master", tooltip: "First person to earn 10 badges" }
       ].forEach(badge => { %>
         <div class="badge-tooltip" onclick="toggleTooltip(this)">
           <span style="font-size: 1.6em; margin-right: 5px;"><%= badge.emoji %></span>

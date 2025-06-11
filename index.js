@@ -126,6 +126,30 @@ async function evaluateBadges(userName, weekStart, activities) {
       [userName, badge]
     );
   }
+  // 👑 Badge Master Logic
+// 1. Has anyone already received it?
+const masterCheck = await pool.query(
+  `SELECT 1 FROM user_badges WHERE badge_name = 'Badge Master' LIMIT 1`
+);
+
+if (masterCheck.rowCount === 0) {
+  // 2. How many badges does this user now have?
+  const userBadgeCount = await pool.query(
+    `SELECT COUNT(*) FROM user_badges WHERE user_name = $1`,
+    [userName]
+  );
+
+  if (parseInt(userBadgeCount.rows[0].count) >= 10) {
+    // 3. Award the badge
+    await pool.query(
+      `INSERT INTO user_badges (user_name, badge_name)
+       VALUES ($1, $2)
+       ON CONFLICT (user_name, badge_name) DO NOTHING`,
+      [userName, "Badge Master"]
+    );
+  }
+}
+
 }
 
 
