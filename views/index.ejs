@@ -13,6 +13,35 @@
       margin: 0;
       padding: 0;
     }
+    .badge-tooltip {
+  position: relative;
+  display: inline-block;
+}
+
+.badge-tooltip .tooltip-text {
+  visibility: hidden;
+  background-color: #333;
+  color: #fff;
+  text-align: center;
+  border-radius: 6px;
+  padding: 6px 8px;
+  position: absolute;
+  z-index: 1;
+  bottom: 125%; /* Position above */
+  left: 50%;
+  transform: translateX(-50%);
+  opacity: 0;
+  transition: opacity 0.3s;
+  width: max-content;
+  max-width: 200px;
+  font-size: 0.85em;
+}
+
+.badge-tooltip.show-tooltip .tooltip-text {
+  visibility: visible;
+  opacity: 1;
+}
+
     h1 {
       text-align: center;
       padding-top: 20px;
@@ -79,13 +108,13 @@
           <% user.badges.forEach(badge => { %>
             <% let badgeInfo = {
               "Triple Dip": { emoji: "🏃‍♂️", tooltip: "3+ workouts in a day" },
-              "Mountain Goat": { emoji: "🏔", tooltip: ">500ft elevation gain" },
+              "Mountain Goat": { emoji: "🏔", tooltip: ">600ft elevation gain" },
               "Endurance Beast": { emoji: "⏱", tooltip: ">2 hour workout" },
               "Moonlight Mover": { emoji: "🌙", tooltip: "Workout after 9pm" },
-              "Sunrise Sprinter": { emoji: "🌅", tooltip: "Workout before 6am" },
+              "Sunrise Sprinter": { emoji: "🌅", tooltip: "Workout before 6:30am" },
               "Streak Master": { emoji: "🎯", tooltip: "7-day workout streak" },
               "Cross-Trainer": { emoji: "🔄", tooltip: "4+ activity types in a week" },
-              "Speed Demon": { emoji: "🌀", tooltip: ">10mph avg speed" },
+              "Speed Demon": { emoji: "🌀", tooltip: ">15mph avg speed" },
               "Globetrotter": { emoji: "🌍", tooltip: ">10 mile workout" },
               "Power Hour": { emoji: "⚡", tooltip: ">600 calories burned in 1 hour" },
               "Photo Finish": { emoji: "📸", tooltip: "Attach a selfie to your workout" },
@@ -93,12 +122,16 @@
               "High Mileage Walker": { emoji: "👣", tooltip: "Walk 20 miles in one week" },
               "Quadzilla": { emoji: "🚴", tooltip: "Bike 60 miles in one week" },
               "Half Marathon": { emoji: "🏃", tooltip: "Run 13 miles in one workout" },
-              "Meathead": { emoji: "🏋️‍♂️", tooltip: "3+ Weight Training, Workout, or Crossfit" },
-              "Pickup Pro": { emoji: "🧢", tooltip: "Play 2 team sports in one week" },
+              "Meathead": { emoji: "🏋️‍♂️", tooltip: "3+ Weight Training or Crossfit" },
+              "Pickup Pro": { emoji: "🧢", tooltip: "Play 2 sports in one week" },
               "Lunch Break Legend": { emoji: "🥪", tooltip: "Workout 3+ times 11:30–1:30" },
               "Those extras don't count, but...": { emoji: "🕰", tooltip: "Log 15+ hours in a week" }
             }[badge] || { emoji: "❓", tooltip: badge } %>
-            <span title="<%= badgeInfo.tooltip %>"><%= badgeInfo.emoji %></span>
+            <div class="badge-tooltip" onclick="toggleTooltip(this)">
+              <span><%= badgeInfo.emoji %></span>
+              <div class="tooltip-text"><%= badgeInfo.tooltip %></div>
+            </div>
+            
           <% }) %>
         </div>
       </div>
@@ -109,13 +142,13 @@
     <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 15px; margin-top: 20px; font-size: 1.2em;">
       <% [
         { emoji: "🏃‍♂️", name: "Triple Dip", tooltip: "3+ workouts in a day" },
-        { emoji: "🏔", name: "Mountain Goat", tooltip: ">500ft elevation gain" },
+        { emoji: "🏔", name: "Mountain Goat", tooltip: ">600ft elevation gain" },
         { emoji: "⏱", name: "Endurance Beast", tooltip: ">2 hour workout" },
         { emoji: "🌙", name: "Moonlight Mover", tooltip: "Workout after 9pm" },
-        { emoji: "🌅", name: "Sunrise Sprinter", tooltip: "Workout before 6am" },
+        { emoji: "🌅", name: "Sunrise Sprinter", tooltip: "Workout before 6:30am" },
         { emoji: "🎯", name: "Streak Master", tooltip: "7-day workout streak" },
         { emoji: "🔄", name: "Cross-Trainer", tooltip: "4+ activity types in a week" },
-        { emoji: "🌀", name: "Speed Demon", tooltip: ">10mph avg speed" },
+        { emoji: "🌀", name: "Speed Demon", tooltip: ">15mph avg speed" },
         { emoji: "🌍", name: "Globetrotter", tooltip: ">10 mile workout" },
         { emoji: "⚡", name: "Power Hour", tooltip: ">600 calories burned in 1 hour" },
         { emoji: "📸", name: "Photo Finish", tooltip: "Attach a selfie to your workout" },
@@ -124,17 +157,26 @@
         { emoji: "🚴", name: "Quadzilla", tooltip: "Bike 60 miles in one week" },
         { emoji: "🏃", name: "Half Marathon", tooltip: "Run 13 miles in one workout" },
         { emoji: "🏋️‍♂️", name: "Meathead", tooltip: "3+ Weight Training, Workout, or Crossfit" },
-        { emoji: "🧢", name: "Pickup Pro", tooltip: "Play 2 team sports in one week" },
+        { emoji: "🧢", name: "Pickup Pro", tooltip: "Play 2 sports in one week" },
         { emoji: "🥪", name: "Lunch Break Legend", tooltip: "Workout 3+ times 11:30–1:30" },
         { emoji: "🕰", name: "Those extras don't count, but...", tooltip: "Log 15+ hours in a week" }
       ].forEach(badge => { %>
-        <div title="<%= badge.tooltip %>">
+        <div class="badge-tooltip" onclick="toggleTooltip(this)">
           <span style="font-size: 1.6em; margin-right: 5px;"><%= badge.emoji %></span>
           <span><%= badge.name %></span>
+          <div class="tooltip-text"><%= badge.tooltip %></div>
         </div>
+        
       <% }) %>
     </div>
   </div>
 
+  <script>
+    function toggleTooltip(el) {
+      el.classList.toggle('show-tooltip');
+      setTimeout(() => el.classList.remove('show-tooltip'), 3000); // Auto-hide after 3 sec
+    }
+  </script>
+  
 </body>
 </html>
