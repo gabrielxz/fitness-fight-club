@@ -2,245 +2,146 @@
 const express = require("express");
 const axios = require("axios");
 const { Pool } = require("pg");
-
-// Initialize Express app
 const app = express();
 app.set("view engine", "ejs");
 app.use(express.static("public"));
 
 const PORT = process.env.PORT || 3000;
 
-// Configure database connection
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   ssl: { rejectUnauthorized: false },
 });
 
-// Test database connection
 pool.query("SELECT NOW()", (err, res) => {
-  if (err) {
-    console.error("❌ Error connecting to database:", err);
-  } else {
-    console.log("✅ Database connected:", res.rows[0]);
-  }
+  if (err) console.error("❌ Error connecting to database:", err);
+  else console.log("✅ Database connected:", res.rows[0]);
 });
 
-// Fetch and cache activities with separate behavior for previous and current periods
-const fetchAndCacheActivities = async (user, startDate, endDate, isCurrentPeriod = false) => {
-  try {
-    // For non-current period data, check if cached data is fresh.
-    if (!isCurrentPeriod) {
-      const fiveMinutesAgo = Date.now() / 1000 - 300; // 5 minutes ago
+function getWeekStart(date) {
+  const d = new Date(date);
+  const day = d.getUTCDay();
+  const diff = d.getUTCDate() - day + (day === 0 ? -6 : 1);
+  d.setUTCDate(diff);
+  d.setUTCHours(0, 0, 0, 0);
+  return d.toISOString().split("T")[0];
+}
 
-      // Check last update time for the user
-      const result = await pool.query(
-        "SELECT last_updated FROM authorized_users WHERE name = $1",
-        [user.name]
-      );
-      const lastUpdated = result.rows[0]?.last_updated
-        ? new Date(result.rows[0].last_updated).getTime() / 1000
-        : 0;
+async function evaluateBadges(userName, weekStart, activities) {
+  const earnedBadges = [];
+  const activityTypes = new Set();
+  let totalYogaMinutes = 0;
+  let post9PM = false;
+  let pre6AM = false;
+  let longWorkout = false;
+  let streakDays = new Set();
+  let longWalkMiles = 0;
+  let longBikeMiles = 0;
+  let caloriesBurned = 0;
+  let lunchBreaks = 0;
+  let liftingWorkouts = 0;
+  let totalHours = 0;
+  let hasPhoto = false;
+  let longestRunMiles = 0;
+  const teamSports = new Set(["Soccer", "Basketball", "Football", "Ultimate", "Volleyball", "Hockey", "Rugby"]);
+  const teamSportsPlayed = new Set();
 
-      if (user.name === "Gabriel Beal") {
-        console.log(
-          `🔍 Checking last_updated for ${user.name}: ${lastUpdated}, Five minutes ago: ${fiveMinutesAgo}`
-        );
-      }
+  for (const activity of activities) {
+    const start = new Date(activity.start_date);
+    const hour = start.getUTCHours();
+    const minutes = start.getUTCMinutes();
+    const distanceMiles = (activity.distance || 0) / 1609.34;
+    const durationMin = activity.moving_time / 60;
+    const durationHrs = activity.moving_time / 3600;
 
-      // If the last update was within the last 5 minutes, return cached data
-      if (lastUpdated >= fiveMinutesAgo) {
-        if (user.name === "Gabriel Beal") {
-          console.log(`🟢 Using cached data for ${user.name}.`);
-        }
-        const activitiesResult = await pool.query(
-          "SELECT moving_time, start_date FROM user_activities WHERE user_name = $1 AND start_date >= $2 AND start_date <= $3",
-          [
-            user.name,
-            new Date(startDate * 1000).toISOString(),
-            new Date(endDate * 1000).toISOString(),
-          ]
-        );
-        if (user.name === "Gabriel Beal") {
-          console.log(
-            `🔍 Retrieved ${activitiesResult.rows.length} cached activities for ${user.name}`
-          );
-        }
-        return activitiesResult.rows;
-      }
-    }
+    activityTypes.add(activity.type);
+    totalHours += durationHrs;
+    if (activity.type.toLowerCase().includes("yoga")) totalYogaMinutes += durationMin;
+    if (hour >= 21) post9PM = true;
+    if (hour < 6) pre6AM = true;
+    if (activity.moving_time >= 7200) longWorkout = true;
+    streakDays.add(start.toISOString().split("T")[0]);
+    if (activity.type === "Walk") longWalkMiles += distanceMiles;
+    if (activity.type === "Ride") longBikeMiles += distanceMiles;
+    if (activity.type === "Run" && distanceMiles > longestRunMiles) longestRunMiles = distanceMiles;
+    if (["WeightTraining", "Workout", "Crossfit"].includes(activity.type)) liftingWorkouts++;
+    if (teamSports.has(activity.type)) teamSportsPlayed.add(activity.type);
+    if ((hour === 11 && minutes >= 30) || (hour === 12) || (hour === 13 && minutes <= 30)) lunchBreaks++;
+    caloriesBurned += activity.kilojoules || 0;
+    if ((activity.photos?.count || 0) > 0) hasPhoto = true;
+  }
 
-    // For current period or stale cache, fetch fresh data from Strava
-    if (user.name === "Gabriel Beal") {
-      console.log(`🔄 Fetching fresh data for ${user.name}.`);
-    }
+  if (activities.length >= 3) earnedBadges.push("Triple Dip");
+  if (activities.some(a => a.total_elevation_gain > 500)) earnedBadges.push("Mountain Goat");
+  if (longWorkout) earnedBadges.push("Endurance Beast");
+  if (post9PM) earnedBadges.push("Moonlight Mover");
+  if (pre6AM) earnedBadges.push("Sunrise Sprinter");
+  if (streakDays.size >= 7) earnedBadges.push("Streak Master");
+  if (activityTypes.size >= 4) earnedBadges.push("Cross-Trainer");
+  if (activities.some(a => (a.distance / (a.moving_time || 1)) * 2.23694 > 10)) earnedBadges.push("Speed Demon");
+  if (activities.some(a => (a.distance || 0) > 16093.4)) earnedBadges.push("Globetrotter");
+  if (caloriesBurned >= 600) earnedBadges.push("Power Hour");
+  if (totalYogaMinutes >= 60) earnedBadges.push("Zen Master");
+  if (longWalkMiles >= 20) earnedBadges.push("High Mileage Walker");
+  if (longBikeMiles >= 60) earnedBadges.push("Quadzilla");
+  if (longestRunMiles >= 13) earnedBadges.push("Half Marathon");
+  if (liftingWorkouts >= 3) earnedBadges.push("Meathead");
+  if (teamSportsPlayed.size >= 2) earnedBadges.push("Pickup Pro");
+  if (hasPhoto) earnedBadges.push("Photo Finish");
+  if (lunchBreaks >= 3) earnedBadges.push("Lunch Break Legend");
+  if (totalHours >= 15) earnedBadges.push("Those extras don't count, but...");
+
+  for (const badge of earnedBadges) {
+    await pool.query(
+      `INSERT INTO user_badges (user_name, badge_name)
+       VALUES ($1, $2)
+       ON CONFLICT (user_name, badge_name) DO NOTHING`,
+      [userName, badge]
+    );
+  }
+}
+
+async function syncWeeklyPoints() {
+  const usersResult = await pool.query("SELECT name, access_token FROM authorized_users");
+  const users = usersResult.rows;
+  const now = Date.now();
+
+  for (const user of users) {
+    const weekStart = getWeekStart(now);
+    const weekStartUnix = Math.floor(new Date(weekStart).getTime() / 1000);
+    const nowUnix = Math.floor(now / 1000);
+
     let allActivities = [];
     let page = 1;
     let hasMore = true;
 
     while (hasMore) {
-      const response = await axios.get(
-        "https://www.strava.com/api/v3/athlete/activities",
-        {
-          headers: { Authorization: `Bearer ${user.access_token}` },
-          params: { after: startDate, before: endDate, page, per_page: 30 },
-        }
-      );
-
+      const response = await axios.get("https://www.strava.com/api/v3/athlete/activities", {
+        headers: { Authorization: `Bearer ${user.access_token}` },
+        params: { after: weekStartUnix, before: nowUnix, page, per_page: 30 },
+      });
       const activities = response.data;
       allActivities = allActivities.concat(activities);
       hasMore = activities.length === 30;
       page++;
     }
 
-    if (user.name === "Gabriel Beal") {
-      console.log(`✅ Fetched ${allActivities.length} activities for ${user.name}`);
-    }
+    const totalSeconds = allActivities.reduce((sum, act) => sum + act.moving_time, 0);
+    const totalHours = Math.min(10, totalSeconds / 3600);
 
-    // Insert or update each activity in the database
-    for (const activity of allActivities) {
-      const activityStart = new Date(activity.start_date).toISOString();
-      try {
-        await pool.query(
-          `INSERT INTO user_activities (user_name, activity_id, start_date, moving_time) 
-           VALUES ($1, $2, $3, $4) 
-           ON CONFLICT (activity_id) DO UPDATE 
-           SET start_date = EXCLUDED.start_date, moving_time = EXCLUDED.moving_time`,
-          [user.name, activity.id, activityStart, activity.moving_time]
-        );
-        if (user.name === "Gabriel Beal") {
-          console.log(`✅ Inserted/Updated activity ${activity.id} for ${user.name}`);
-        }
-      } catch (dbError) {
-        if (user.name === "Gabriel Beal") {
-          console.error(
-            `❌ Error inserting/updating activity ${activity.id} for ${user.name}:`,
-            dbError.message
-          );
-        }
-      }
-    }
-
-    if (user.name === "Gabriel Beal") {
-      console.log(`✅ Fetched and inserted ${allActivities.length} activities for ${user.name}`);
-    }
-
-    // Update last_updated timestamp only for non-current period queries
-    if (!isCurrentPeriod) {
-      await pool.query(
-        "UPDATE authorized_users SET last_updated = NOW() WHERE name = $1",
-        [user.name]
-      );
-      if (user.name === "Gabriel Beal") {
-        console.log(`✅ Updated last_updated for ${user.name} to NOW()`);
-      }
-    }
-
-    return allActivities;
-  } catch (error) {
-    if (user.name === "Gabriel Beal") {
-      console.error(`❌ Error fetching activities for ${user.name}:`, error.message);
-    }
-    return [];
-  }
-};
-
-// Define the main route
-app.get("/", async (req, res) => {
-  try {
-    const result = await pool.query(
-      "SELECT DISTINCT name, access_token, refresh_token, expires_at FROM authorized_users"
-    );
-    const authorizedUsers = await Promise.all(
-      result.rows.map(async (user) => {
-        try {
-          user.name = user.name.trim();
-
-          // Refresh access token if expired
-          if (user.expires_at < Date.now() / 1000) {
-            const refreshResponse = await axios.post(
-              "https://www.strava.com/oauth/token",
-              {
-                client_id: process.env.CLIENT_ID,
-                client_secret: process.env.CLIENT_SECRET,
-                grant_type: "refresh_token",
-                refresh_token: user.refresh_token,
-              }
-            );
-
-            user.access_token = refreshResponse.data.access_token;
-            user.refresh_token = refreshResponse.data.refresh_token;
-            user.expires_at = refreshResponse.data.expires_at;
-
-            await pool.query(
-              "UPDATE authorized_users SET access_token = $1, refresh_token = $2, expires_at = $3 WHERE name = $4",
-              [user.access_token, user.refresh_token, user.expires_at, user.name]
-            );
-          }
-
-          // Define time ranges
-          const previousStartDate = new Date("2024-10-07").getTime() / 1000;
-          const previousEndDate = new Date("2025-01-11").getTime() / 1000;
-          const currentStartDate = new Date("2025-01-20").getTime() / 1000;
-          const currentDate = Date.now() / 1000;
-
-          if (user.name === "Gabriel Beal") {
-            console.log(
-              `🚀 Calling fetchAndCacheActivities for ${user.name} - Previous Period: ${previousStartDate} to ${previousEndDate}`
-            );
-            console.log(
-              `🚀 Calling fetchAndCacheActivities for ${user.name} - Current Period: ${currentStartDate} to ${currentDate}`
-            );
-          }
-
-          // Use caching for previous period; always fetch for the current period
-          const previousActivities = await fetchAndCacheActivities(
-            user,
-            previousStartDate,
-            previousEndDate,
-            false
-          );
-          const currentActivities = await fetchAndCacheActivities(
-            user,
-            currentStartDate,
-            currentDate,
-            true
-          );
-
-          const calculateWeeks = (startDate, endDate) =>
-            (endDate - startDate) / (7 * 24 * 60 * 60);
-
-          const previousWeeksElapsed = calculateWeeks(previousStartDate, previousEndDate);
-          const currentWeeksElapsed = calculateWeeks(currentStartDate, currentDate);
-
-          const calculateAverage = (activities, weeks) =>
-            weeks > 0 && activities.length > 0
-              ? (activities.reduce((sum, act) => sum + act.moving_time, 0) / 3600 / weeks).toFixed(2)
-              : "0.00";
-
-          return {
-            name: user.name,
-            previousAverage: calculateAverage(previousActivities, previousWeeksElapsed),
-            currentAverage: calculateAverage(currentActivities, currentWeeksElapsed),
-          };
-        } catch (error) {
-          if (user.name === "Gabriel Beal") {
-            console.error(`❌ Error processing user ${user.name}:`, error.message);
-          }
-          return { name: user.name, previousAverage: "0.00", currentAverage: "0.00" };
-        }
-      })
+    await pool.query(
+      `INSERT INTO user_points (user_name, week_start, points)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (user_name, week_start) DO UPDATE
+       SET points = $3, updated_at = NOW()`,
+      [user.name, weekStart, totalHours]
     );
 
-    if (authorizedUsers.some((user) => user.name === "Gabriel Beal")) {
-      console.log("📊 Final authorizedUsers object:", JSON.stringify(authorizedUsers, null, 2));
-    }
+    console.log(`🕒 ${user.name} has ${totalHours.toFixed(2)} hours logged this week.`);
 
-    res.render("index", { authorizedUsers });
-  } catch (error) {
-    console.error("❌ Error fetching authorized users:", error);
-    res.status(500).send("Error fetching authorized users");
+    await evaluateBadges(user.name, weekStart, allActivities);
   }
-});
+}
 
 // Handle Strava OAuth exchange_token route
 app.get("/exchange_token", async (req, res) => {
@@ -253,7 +154,7 @@ app.get("/exchange_token", async (req, res) => {
       client_secret: process.env.CLIENT_SECRET,
       code,
       grant_type: "authorization_code",
-      redirect_uri: process.env.REDIRECT_URI // MUST match Heroku config and link
+      redirect_uri: process.env.REDIRECT_URI
     });
 
     const { access_token, refresh_token, expires_at, athlete } = response.data;
@@ -274,9 +175,64 @@ app.get("/exchange_token", async (req, res) => {
   }
 });
 
+// TEMPORARY TEST ROUTE
+app.get("/test-sync", async (req, res) => {
+  await syncWeeklyPoints();
+  res.send("✅ Weekly points and badges synced.");
+});
+
+// Leaderboard route
+app.get("/", async (req, res) => {
+  try {
+    const weekStart = getWeekStart(Date.now());
+
+    const pointsResult = await pool.query(
+      `SELECT user_name, points FROM user_points WHERE week_start = $1`,
+      [weekStart]
+    );
+
+    const badgeCountsResult = await pool.query(
+      `SELECT user_name, COUNT(*) as badge_count FROM user_badges GROUP BY user_name`
+    );
+
+    const badgeMapResult = await pool.query(
+      `SELECT user_name, badge_name FROM user_badges`
+    );
+
+    const badgeMap = {};
+    for (const row of badgeMapResult.rows) {
+      if (!badgeMap[row.user_name]) badgeMap[row.user_name] = [];
+      badgeMap[row.user_name].push(row.badge_name);
+    }
+
+    const badgeCounts = {};
+    for (const row of badgeCountsResult.rows) {
+      badgeCounts[row.user_name] = parseInt(row.badge_count);
+    }
+
+    const combinedUsers = pointsResult.rows.map((row) => {
+      const badgeCount = badgeCounts[row.user_name] || 0;
+      const badgePoints = badgeCount * 6;
+      const totalScore = parseFloat(row.points) + badgePoints;
+      return {
+        user_name: row.user_name,
+        points: parseFloat(row.points),
+        badgePoints,
+        totalScore,
+        badges: badgeMap[row.user_name] || [],
+      };
+    });
+
+    combinedUsers.sort((a, b) => b.totalScore - a.totalScore);
+
+    res.render("index", { authorizedUsers: combinedUsers });
+  } catch (err) {
+    console.error("❌ Error loading leaderboard:", err.message);
+    res.status(500).send("Error loading leaderboard.");
+  }
+});
 
 
-// Start the server
 app.listen(PORT, () => {
   console.log(`🚀 Server running on http://localhost:${PORT}`);
 });

@@ -3,173 +3,138 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Fitness Fight Club: Leaderboard</title>
   <link rel="stylesheet" href="/css/styles.css">
+  <title>Fitness Challenge Leaderboard</title>
   <style>
     body {
-      font-family: Arial, sans-serif;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: #ffffff;
+      color: #333;
       margin: 0;
       padding: 0;
-      background-color: #f7f7f7;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
     }
-
-    .header {
-      width: 100%;
-      display: flex;
-      justify-content: flex-end;
-      padding: 10px 20px;
-    }
-
-    .auth-button {
-      padding: 8px 16px;
-      background-color: #ff6b6b;
-      color: white;
-      text-decoration: none;
-      border-radius: 5px;
-      font-weight: bold;
-      font-size: 0.9rem;
-    }
-
-    .title {
-      font-size: 3rem;
-      margin: 10px 0;
+    h1 {
       text-align: center;
-      color: #333;
+      padding-top: 20px;
     }
-
-    .title span {
-      font-size: 2rem;
-    }
-
-    .container {
-      max-width: 1200px;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
+    .grid-container {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
       gap: 20px;
-      margin: 20px auto;
+      max-width: 1200px;
+      margin: 30px auto;
+      padding: 0 10px;
     }
-
-    .box {
-      width: 300px;
+    .grid-item {
+      background-color: #f9f9f9;
       padding: 20px;
       border-radius: 10px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
       text-align: center;
-      font-size: 1.2rem;
-      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-      transition: transform 0.2s;
-      background-color: #fff;
       position: relative;
+      border: 6px solid transparent;
     }
-
-    .box:hover {
-      transform: scale(1.05);
-    }
-
-    .gold {
-      border: 6px solid gold;
-    }
-    .silver {
-      border: 6px solid silver;
-    }
-    .bronze {
-      border: 6px solid #cd7f32;
-    }
-
-    .emoji {
-      font-size: 2rem;
-      margin-bottom: 10px;
-    }
-
+    .gold { border-color: gold; }
+    .silver { border-color: silver; }
+    .bronze { border-color: #cd7f32; }
     .badges {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
       margin-top: 10px;
     }
-
-    .badge {
-      font-size: 1.5rem;
-      margin: 5px;
-      opacity: 0.3;
-      position: relative;
+    .badges span {
+      font-size: 1.6em;
+      margin: 0 5px;
+      cursor: help;
     }
-
-    .badge.earned {
-      opacity: 1;
-    }
-
-    .badge:hover::after {
-      content: attr(data-tooltip);
-      position: absolute;
-      bottom: 125%;
-      left: 50%;
-      transform: translateX(-50%);
-      background-color: #333;
+    button {
+      padding: 8px 16px;
+      background-color: #f38b00;
       color: #fff;
-      padding: 5px;
+      border: none;
       border-radius: 5px;
-      white-space: nowrap;
-      font-size: 0.9rem;
-      z-index: 1;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    button:hover {
+      background-color: #e07c00;
+    }
+    .authorize {
+      text-align: center;
+      margin-top: 10px;
     }
   </style>
 </head>
 <body>
-  <div class="header">
-  <p style="margin: 0; padding-right: 10px; font-size: 0.9rem;">Click to authorize new Strava accounts:</p>
-  <a href="https://www.strava.com/oauth/authorize?client_id=136705&response_type=code&redirect_uri=https://vast-depths-90888-e17a3a1da413.herokuapp.com/exchange_token&approval_prompt=force&scope=read,activity:read">
-    <button>Authorize Strava</button>
-  </a>
-</div>
-  <h1 class="title">Fitness Fight Club: Leaderboard <span>🔥💪🏆</span></h1>
-  <div class="container">
-    <% if (authorizedUsers && authorizedUsers.length > 0) { %>
-      <% const sortedUsers = authorizedUsers.slice().sort((a, b) => b.score - a.score); %>
-      <% sortedUsers.forEach(function(user, index) { %>
-        <% let rankClass = ''; %>
-        <% if (index === 0) rankClass = 'gold'; else if (index === 1) rankClass = 'silver'; else if (index === 2) rankClass = 'bronze'; %>
-        <div class="box <%= rankClass %>">
-          <div class="emoji">🏃‍♂️</div>
-          <strong><%= user.name %></strong><br>
-          <p><strong>Score:</strong> <%= user.score %> points</p>
-          <p><strong>This Week:</strong> <%= user.weeklyHours %> hrs</p>
-          <div class="badges">
-            <% const allBadges = [
-              { emoji: "🏃‍♂️", name: "Triple Dip", tooltip: "3+ workouts in a day" },
-              { emoji: "🏔", name: "Mountain Goat", tooltip: ">500ft elevation gain" },
-              { emoji: "⏱", name: "Endurance Beast", tooltip: ">2 hour workout" },
-              { emoji: "🌙", name: "Moonlight Mover", tooltip: "Workout after 9pm" },
-              { emoji: "🌅", name: "Sunrise Sprinter", tooltip: "Workout before 6am" },
-              { emoji: "🎯", name: "Streak Master", tooltip: "7-day workout streak" },
-              { emoji: "🔄", name: "Cross-Trainer", tooltip: "4+ activity types in a week" },
-              { emoji: "🌀", name: "Speed Demon", tooltip: ">10mph avg speed" },
-              { emoji: "🌍", name: "Globetrotter", tooltip: ">10 mile workout" },
-              { emoji: "⚡", name: "Power Hour", tooltip: ">600 calories burned in 1 hour" },
-              { emoji: "📸", name: "Photo Finish", tooltip: "Attach a selfie to your workout" },
-              { emoji: "🧘", name: "Zen Master", tooltip: "Log 1 hour of yoga workout(s) in one week" },
-              { emoji: "👣", name: "High Mileage Walker", tooltip: "Walk 20 miles in one week" },
-              { emoji: "🚴", name: "Quadzilla", tooltip: "Bike 60 miles in one week" },
-              { emoji: "🏃", name: "Half Marathon", tooltip: "Run 13 miles in one workout" },
-              { emoji: "🏋️‍♂️", name: "Meathead", tooltip: "Log 3+ lifting-style workouts (Weight Training, Workout, or Crossfit) in one week" },
-              { emoji: "🧢", name: "Pickup Pro", tooltip: "Play two team sports in one week" },
-              { emoji: "🏅", name: "Badge Master", tooltip: "First person to get 10 badges" },
-              { emoji: "🥪", name: "Lunch Break Legend", tooltip: "Log a workout between 11:30 AM and 1:30 PM, 3+ times in a week" },
-              { emoji: "🕰", name: "Those extras don't count, but...", tooltip: "Log 15 total hours of workouts in one week" }
-            ]; %>
-            <% allBadges.forEach(function(badge) { %>
-              <% const earned = user.badges && user.badges.includes(badge.name); %>
-              <div class="badge <%= earned ? 'earned' : '' %>" data-tooltip="<%= badge.tooltip %>"><%= badge.emoji %></div>
-            <% }); %>
-          </div>
-        </div>
-      <% }); %>
-    <% } else { %>
-      <p>No users have exercise data yet.</p>
-    <% } %>
+  <h1>🏆 Fitness Challenge Leaderboard</h1>
+  <div class="authorize">
+    <a href="https://www.strava.com/oauth/authorize?client_id=136705&response_type=code&redirect_uri=https://vast-depths-90888-e17a3a1da413.herokuapp.com/exchange_token&approval_prompt=force&scope=read,activity:read">
+      <button>Join the Challenge</button>
+    </a>
   </div>
+  <div class="grid-container">
+    <% authorizedUsers.forEach((user, index) => { %>
+      <div class="grid-item <%= index === 0 ? 'gold' : index === 1 ? 'silver' : index === 2 ? 'bronze' : '' %>">
+        <h3><%= user.user_name %></h3>
+        <p><strong>Score:</strong> <%= user.totalScore.toFixed(2) %></p>
+        <div class="badges">
+          <% user.badges.forEach(badge => { %>
+            <% let badgeInfo = {
+              "Triple Dip": { emoji: "🏃‍♂️", tooltip: "3+ workouts in a day" },
+              "Mountain Goat": { emoji: "🏔", tooltip: ">500ft elevation gain" },
+              "Endurance Beast": { emoji: "⏱", tooltip: ">2 hour workout" },
+              "Moonlight Mover": { emoji: "🌙", tooltip: "Workout after 9pm" },
+              "Sunrise Sprinter": { emoji: "🌅", tooltip: "Workout before 6am" },
+              "Streak Master": { emoji: "🎯", tooltip: "7-day workout streak" },
+              "Cross-Trainer": { emoji: "🔄", tooltip: "4+ activity types in a week" },
+              "Speed Demon": { emoji: "🌀", tooltip: ">10mph avg speed" },
+              "Globetrotter": { emoji: "🌍", tooltip: ">10 mile workout" },
+              "Power Hour": { emoji: "⚡", tooltip: ">600 calories burned in 1 hour" },
+              "Photo Finish": { emoji: "📸", tooltip: "Attach a selfie to your workout" },
+              "Zen Master": { emoji: "🧘", tooltip: "Log 1 hour of yoga workout(s) in one week" },
+              "High Mileage Walker": { emoji: "👣", tooltip: "Walk 20 miles in one week" },
+              "Quadzilla": { emoji: "🚴", tooltip: "Bike 60 miles in one week" },
+              "Half Marathon": { emoji: "🏃", tooltip: "Run 13 miles in one workout" },
+              "Meathead": { emoji: "🏋️‍♂️", tooltip: "3+ Weight Training, Workout, or Crossfit" },
+              "Pickup Pro": { emoji: "🧢", tooltip: "Play 2 team sports in one week" },
+              "Lunch Break Legend": { emoji: "🥪", tooltip: "Workout 3+ times 11:30–1:30" },
+              "Those extras don't count, but...": { emoji: "🕰", tooltip: "Log 15+ hours in a week" }
+            }[badge] || { emoji: "❓", tooltip: badge } %>
+            <span title="<%= badgeInfo.tooltip %>"><%= badgeInfo.emoji %></span>
+          <% }) %>
+        </div>
+      </div>
+    <% }); %>
+  </div>
+  <div style="max-width: 900px; margin: 40px auto 60px; padding: 20px; border-top: 2px solid #ccc;">
+    <h2 style="text-align: center;">🏅 Badge Legend</h2>
+    <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 15px; margin-top: 20px; font-size: 1.2em;">
+      <% [
+        { emoji: "🏃‍♂️", name: "Triple Dip", tooltip: "3+ workouts in a day" },
+        { emoji: "🏔", name: "Mountain Goat", tooltip: ">500ft elevation gain" },
+        { emoji: "⏱", name: "Endurance Beast", tooltip: ">2 hour workout" },
+        { emoji: "🌙", name: "Moonlight Mover", tooltip: "Workout after 9pm" },
+        { emoji: "🌅", name: "Sunrise Sprinter", tooltip: "Workout before 6am" },
+        { emoji: "🎯", name: "Streak Master", tooltip: "7-day workout streak" },
+        { emoji: "🔄", name: "Cross-Trainer", tooltip: "4+ activity types in a week" },
+        { emoji: "🌀", name: "Speed Demon", tooltip: ">10mph avg speed" },
+        { emoji: "🌍", name: "Globetrotter", tooltip: ">10 mile workout" },
+        { emoji: "⚡", name: "Power Hour", tooltip: ">600 calories burned in 1 hour" },
+        { emoji: "📸", name: "Photo Finish", tooltip: "Attach a selfie to your workout" },
+        { emoji: "🧘", name: "Zen Master", tooltip: "Log 1 hour of yoga workout(s) in one week" },
+        { emoji: "👣", name: "High Mileage Walker", tooltip: "Walk 20 miles in one week" },
+        { emoji: "🚴", name: "Quadzilla", tooltip: "Bike 60 miles in one week" },
+        { emoji: "🏃", name: "Half Marathon", tooltip: "Run 13 miles in one workout" },
+        { emoji: "🏋️‍♂️", name: "Meathead", tooltip: "3+ Weight Training, Workout, or Crossfit" },
+        { emoji: "🧢", name: "Pickup Pro", tooltip: "Play 2 team sports in one week" },
+        { emoji: "🥪", name: "Lunch Break Legend", tooltip: "Workout 3+ times 11:30–1:30" },
+        { emoji: "🕰", name: "Those extras don't count, but...", tooltip: "Log 15+ hours in a week" }
+      ].forEach(badge => { %>
+        <div title="<%= badge.tooltip %>">
+          <span style="font-size: 1.6em; margin-right: 5px;"><%= badge.emoji %></span>
+          <span><%= badge.name %></span>
+        </div>
+      <% }) %>
+    </div>
+  </div>
+
 </body>
 </html>
