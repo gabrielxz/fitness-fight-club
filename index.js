@@ -58,6 +58,11 @@ async function evaluateBadges(userName, weekStart, activities) {
     const durationHrs = activity.moving_time / 3600;
     const kJ = activity.kilojoules || 0;
 
+    //temp logging
+    if (userName === "Gabriel Beal") {
+      console.log(`📸 ${activity.name} (${activity.id}) photo count:`, activity.total_photo_count, "photos object:", activity.photos);
+    }
+
     // Triple Dip logic setup
     dailyCounts[dateKey] = (dailyCounts[dateKey] || 0) + 1;
 
@@ -84,7 +89,7 @@ async function evaluateBadges(userName, weekStart, activities) {
 
     if (kJ >= 600) powerHourAchieved = true;
 
-    if ((activity.photos?.count || 0) > 0) hasPhoto = true;
+    if ((activity.total_photo_count || 0) > 0) hasPhoto = true;
   }
 
   if (Object.values(dailyCounts).some(count => count >= 3)) earnedBadges.push("Triple Dip");
