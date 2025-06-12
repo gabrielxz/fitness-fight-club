@@ -66,7 +66,10 @@ async function evaluateBadges(userName, weekStart, activities) {
       console.log(`📸 ${activity.name} (${activity.id}) photo count:`, activity.total_photo_count, "photos object:", activity.photos);
     }
 
-    // Triple Dip logic setup
+    if (userName === "Samantha Perlmutter") {
+      console.log("🏋️‍♀️ Activity:", activity.name, "| Type:", activity.type, "| Duration (sec):", activity.moving_time);
+    }
+
     dailyCounts[dateKey] = (dailyCounts[dateKey] || 0) + 1;
 
     activityTypes.add(activity.type);
@@ -93,6 +96,10 @@ async function evaluateBadges(userName, weekStart, activities) {
     if (kJ >= 600) powerHourAchieved = true;
 
     if ((activity.total_photo_count || 0) > 0) hasPhoto = true;
+  }
+
+  if (userName === "Samantha Perlmutter") {
+    console.log("💪 Total qualifying lifting workouts:", liftingWorkouts);
   }
 
   if (Object.values(dailyCounts).some(count => count >= 3)) earnedBadges.push("Triple Dip");
@@ -126,30 +133,27 @@ async function evaluateBadges(userName, weekStart, activities) {
       [userName, badge]
     );
   }
-  // 👑 Badge Master Logic
-// 1. Has anyone already received it?
-const masterCheck = await pool.query(
-  `SELECT 1 FROM user_badges WHERE badge_name = 'Badge Master' LIMIT 1`
-);
 
-if (masterCheck.rowCount === 0) {
-  // 2. How many badges does this user now have?
-  const userBadgeCount = await pool.query(
-    `SELECT COUNT(*) FROM user_badges WHERE user_name = $1`,
-    [userName]
+  // 👑 Badge Master Logic
+  const masterCheck = await pool.query(
+    `SELECT 1 FROM user_badges WHERE badge_name = 'Badge Master' LIMIT 1`
   );
 
-  if (parseInt(userBadgeCount.rows[0].count) >= 10) {
-    // 3. Award the badge
-    await pool.query(
-      `INSERT INTO user_badges (user_name, badge_name)
-       VALUES ($1, $2)
-       ON CONFLICT (user_name, badge_name) DO NOTHING`,
-      [userName, "Badge Master"]
+  if (masterCheck.rowCount === 0) {
+    const userBadgeCount = await pool.query(
+      `SELECT COUNT(*) FROM user_badges WHERE user_name = $1`,
+      [userName]
     );
-  }
-}
 
+    if (parseInt(userBadgeCount.rows[0].count) >= 10) {
+      await pool.query(
+        `INSERT INTO user_badges (user_name, badge_name)
+         VALUES ($1, $2)
+         ON CONFLICT (user_name, badge_name) DO NOTHING`,
+        [userName, "Badge Master"]
+      );
+    }
+  }
 }
 
 
