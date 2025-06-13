@@ -365,19 +365,19 @@ app.get("/test-badges", async (req, res) => {
 
 
 // Leaderboard route
-app.get("/", async (req, res) => {
+aapp.get("/", async (req, res) => {
   try {
-    const weekStart = getWeekStart(Date.now());
-
+    // 1. Aggregate total points per user across all weeks
     const pointsResult = await pool.query(
-      `SELECT user_name, points FROM user_points WHERE week_start = $1`,
-      [weekStart]
+      `SELECT user_name, SUM(points) as points FROM user_points GROUP BY user_name`
     );
 
+    // 2. Count number of badges per user
     const badgeCountsResult = await pool.query(
       `SELECT user_name, COUNT(*) as badge_count FROM user_badges GROUP BY user_name`
     );
 
+    // 3. Map badge names per user for display
     const badgeMapResult = await pool.query(
       `SELECT user_name, badge_name FROM user_badges`
     );
@@ -393,6 +393,7 @@ app.get("/", async (req, res) => {
       badgeCounts[row.user_name] = parseInt(row.badge_count);
     }
 
+    // 4. Combine points + badges to generate final score
     const combinedUsers = pointsResult.rows.map((row) => {
       const badgeCount = badgeCounts[row.user_name] || 0;
       const badgePoints = badgeCount * 6;
@@ -406,6 +407,7 @@ app.get("/", async (req, res) => {
       };
     });
 
+    // 5. Sort leaderboard by score
     combinedUsers.sort((a, b) => b.totalScore - a.totalScore);
 
     res.render("index", { authorizedUsers: combinedUsers });
@@ -414,6 +416,7 @@ app.get("/", async (req, res) => {
     res.status(500).send("Error loading leaderboard.");
   }
 });
+
 
 
 app.listen(PORT, () => {
