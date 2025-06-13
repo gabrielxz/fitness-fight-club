@@ -365,7 +365,7 @@ app.get("/test-badges", async (req, res) => {
 
 
 // Leaderboard route
-aapp.get("/", async (req, res) => {
+app.get("/", async (req, res) => {
   try {
     // 1. Aggregate total points per user across all weeks
     const pointsResult = await pool.query(
