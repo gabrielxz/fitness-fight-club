@@ -104,7 +104,16 @@ async function evaluateBadges(userName, weekStart, activities) {
       lunchBreaks++;
     }
 
-    if (kJ >= 600) powerHourAchieved = true;
+    if (kJ >= 600) {
+      powerHourAchieved = true;
+    
+      // TEMP LOGGING
+      console.log(`⚡ Power Hour triggered by ${userName}`);
+      console.log(`  - Activity: ${activity.name}`);
+      console.log(`  - Kilojoules: ${activity.kilojoules ?? 'undefined'}`);
+      console.log(`  - Calories: ${activity.calories ?? 'undefined'}`);
+      console.log(`  - Computed kJ: ${kJ.toFixed(1)}`);
+    }
 
     if ((activity.total_photo_count || 0) > 0) hasPhoto = true;
   }
