@@ -400,6 +400,22 @@ app.get("/", async (req, res) => {
     const pointsResult = await pool.query(
       `SELECT user_name, SUM(points) as points FROM user_points GROUP BY user_name`
     );
+    
+    // Get current weekStart
+    const weekStart = getWeekStart(Date.now());
+    
+    // Pull current week's hours
+    const thisWeekResult = await pool.query(
+      `SELECT user_name, points as this_week_hours
+       FROM user_points
+       WHERE week_start = $1`,
+      [weekStart]
+    );
+    
+    const thisWeekMap = {};
+    for (const row of thisWeekResult.rows) {
+      thisWeekMap[row.user_name] = parseFloat(row.this_week_hours);
+    }
 
     // 2. Count number of badges per user
     const badgeCountsResult = await pool.query(
@@ -433,6 +449,7 @@ app.get("/", async (req, res) => {
         badgePoints,
         totalScore,
         badges: badgeMap[row.user_name] || [],
+        thisWeekHours: thisWeekMap[row.user_name] || 0
       };
     });
 

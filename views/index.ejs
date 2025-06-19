@@ -104,6 +104,7 @@
       <div class="grid-item <%= index === 0 ? 'gold' : index === 1 ? 'silver' : index === 2 ? 'bronze' : '' %>">
         <h3><%= user.user_name %></h3>
         <p><strong>Score:</strong> <%= user.totalScore.toFixed(2) %></p>
+        <p><strong>hours this wk:</strong> <%= user.thisWeekHours.toFixed(2) %></p>
         <div class="badges">
           <% user.badges.forEach(badge => { %>
             <% let badgeInfo = {
