@@ -62,12 +62,22 @@ async function evaluateBadges(userName, weekStart, activities) {
     const kJ = activity.kilojoules || 0;
 
     // temp logging
+    /*
     if (userName === "Gabriel Beal") {
       console.log(`📸 ${activity.name} (${activity.id}) photo count:`, activity.total_photo_count, "photos object:", activity.photos);
     }
 
     if (userName === "Samantha Perlmutter") {
       console.log("🏋️‍♀️ Activity:", activity.name, "| Type:", activity.type, "| Duration (sec):", activity.moving_time);
+    }
+    */
+    if (user.name === "Gabriel Beal" && allActivities.length > 0) {
+      const mostRecent = allActivities[0];
+      console.log("🔥 Most recent workout for Gabriel Beal:");
+      console.log("Name:", mostRecent.name);
+      console.log("Start Time:", mostRecent.start_date_local);
+      console.log("Calories:", mostRecent.calories); // may be undefined
+      console.log("Kilojoules:", mostRecent.kilojoules); // often used for cycling
     }
 
     dailyCounts[dateKey] = (dailyCounts[dateKey] || 0) + 1;
