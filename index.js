@@ -59,7 +59,8 @@ async function evaluateBadges(userName, weekStart, activities) {
     const distanceMiles = (activity.distance || 0) / 1609.34;
     const durationMin = activity.moving_time / 60;
     const durationHrs = activity.moving_time / 3600;
-    const kJ = activity.kilojoules || (activity.calories ? activity.calories * 4.184 : 0);
+    const calories = activity.calories || 0;
+    //const kJ = activity.kilojoules || (activity.calories ? activity.calories * 4.184 : 0);
 
     // temp logging
     /*
@@ -104,23 +105,19 @@ async function evaluateBadges(userName, weekStart, activities) {
       lunchBreaks++;
     }
 
-    if (kJ >= 600) {
+    if (calories >= 600 && durationMin >= 15) {
       powerHourAchieved = true;
     
       // TEMP LOGGING
       console.log(`⚡ Power Hour triggered by ${userName}`);
       console.log(`  - Activity: ${activity.name}`);
-      console.log(`  - Kilojoules: ${activity.kilojoules ?? 'undefined'}`);
-      console.log(`  - Calories: ${activity.calories ?? 'undefined'}`);
-      console.log(`  - Computed kJ: ${kJ.toFixed(1)}`);
+      console.log(`  - Duration: ${durationMin.toFixed(1)} min`);
+      console.log(`  - Calories: ${calories}`);
     }
 
     if ((activity.total_photo_count || 0) > 0) hasPhoto = true;
   }
 
-  if (userName === "Samantha Perlmutter") {
-    console.log("💪 Total qualifying lifting workouts:", liftingWorkouts);
-  }
 
   if (Object.values(dailyCounts).some(count => count >= 3)) earnedBadges.push("Triple Dip");
   if (activities.some(a => a.total_elevation_gain > 600)) earnedBadges.push("Mountain Goat");
