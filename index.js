@@ -71,7 +71,7 @@ async function evaluateBadges(userName, weekStart, activities) {
       console.log("🏋️‍♀️ Activity:", activity.name, "| Type:", activity.type, "| Duration (sec):", activity.moving_time);
     }
     */
-    if (user.name === "Gabriel Beal" && allActivities.length > 0) {
+    if (userName === "Gabriel Beal" && allActivities.length > 0) {
       const mostRecent = allActivities[0];
       console.log("🔥 Most recent workout for Gabriel Beal:");
       console.log("Name:", mostRecent.name);
