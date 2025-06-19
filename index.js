@@ -59,7 +59,7 @@ async function evaluateBadges(userName, weekStart, activities) {
     const distanceMiles = (activity.distance || 0) / 1609.34;
     const durationMin = activity.moving_time / 60;
     const durationHrs = activity.moving_time / 3600;
-    const kJ = activity.kilojoules || 0;
+    const kJ = activity.kilojoules || (activity.calories ? activity.calories * 4.184 : 0);
 
     // temp logging
     /*
@@ -70,7 +70,7 @@ async function evaluateBadges(userName, weekStart, activities) {
     if (userName === "Samantha Perlmutter") {
       console.log("🏋️‍♀️ Activity:", activity.name, "| Type:", activity.type, "| Duration (sec):", activity.moving_time);
     }
-    */
+    
     if (userName === "Gabriel Beal" && activities.length > 0) {
       const sortedActivities = [...activities].sort((a, b) => new Date(b.start_date) - new Date(a.start_date));
       const mostRecent = sortedActivities[0];
@@ -80,7 +80,7 @@ async function evaluateBadges(userName, weekStart, activities) {
       console.log("Calories:", mostRecent.calories);
       console.log("Kilojoules:", mostRecent.kilojoules);
     }
-
+*/
     dailyCounts[dateKey] = (dailyCounts[dateKey] || 0) + 1;
 
     activityTypes.add(activity.type);
@@ -212,10 +212,22 @@ async function syncWeeklyPoints() {
         headers: { Authorization: `Bearer ${user.access_token}` },
         params: { after: weekStartUnix, before: nowUnix, page, per_page: 30 },
       });
-      const activities = response.data;
-      allActivities = allActivities.concat(activities);
-      hasMore = activities.length === 30;
+
+      const shallowActivities = response.data;
+      hasMore = shallowActivities.length === 30;
       page++;
+
+      for (const act of shallowActivities) {
+        try {
+          const detailResponse = await axios.get(`https://www.strava.com/api/v3/activities/${act.id}`, {
+            headers: { Authorization: `Bearer ${user.access_token}` }
+          });
+          allActivities.push(detailResponse.data);
+        } catch (err) {
+          console.warn(`⚠️ Failed to fetch details for activity ${act.id}:`, err.message);
+          allActivities.push(act); // fallback to shallow activity
+        }
+      }
     }
 
     const totalSeconds = allActivities.reduce((sum, act) => sum + act.moving_time, 0);
