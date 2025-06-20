@@ -307,6 +307,96 @@ app.get("/test-sync", async (req, res) => {
   res.send("✅ Weekly points and badges synced.");
 });
 
+//Just to sync my info
+app.get("/test-sync-me", async (req, res) => {
+  const now = Date.now();
+  const weekStart = getWeekStart(now);
+  const weekStartUnix = Math.floor(new Date(weekStart).getTime() / 1000);
+  const nowUnix = Math.floor(now / 1000);
+
+  try {
+    const result = await pool.query(
+      "SELECT name, access_token, refresh_token, expires_at FROM authorized_users WHERE name = $1",
+      ["Gabriel Beal"]
+    );
+    const user = result.rows[0];
+    if (!user) return res.status(404).send("User not found");
+
+    // Refresh token if needed
+    if (user.expires_at < Math.floor(now / 1000)) {
+      const refreshResponse = await axios.post("https://www.strava.com/oauth/token", {
+        client_id: process.env.CLIENT_ID,
+        client_secret: process.env.CLIENT_SECRET,
+        grant_type: "refresh_token",
+        refresh_token: user.refresh_token,
+      });
+
+      user.access_token = refreshResponse.data.access_token;
+      user.refresh_token = refreshResponse.data.refresh_token;
+      user.expires_at = refreshResponse.data.expires_at;
+
+      await pool.query(
+        `UPDATE authorized_users SET access_token = $1, refresh_token = $2, expires_at = $3 WHERE name = $4`,
+        [user.access_token, user.refresh_token, user.expires_at, user.name]
+      );
+
+      console.log("🔁 Refreshed token for Gabriel Beal");
+    }
+
+    let allActivities = [];
+    let page = 1;
+    let hasMore = true;
+
+    while (hasMore) {
+      const response = await axios.get("https://www.strava.com/api/v3/athlete/activities", {
+        headers: { Authorization: `Bearer ${user.access_token}` },
+        params: { after: weekStartUnix, before: nowUnix, page, per_page: 30 },
+      });
+
+      const shallowActivities = response.data;
+      hasMore = shallowActivities.length === 30;
+      page++;
+
+      for (const act of shallowActivities) {
+        if (typeof act.calories === "undefined" && typeof act.kilojoules === "undefined") {
+          try {
+            const detailResponse = await axios.get(`https://www.strava.com/api/v3/activities/${act.id}`, {
+              headers: { Authorization: `Bearer ${user.access_token}` }
+            });
+            allActivities.push(detailResponse.data);
+          } catch (err) {
+            console.warn(`⚠️ Failed to fetch details for activity ${act.id}:`, err.message);
+            allActivities.push(act);
+          }
+        } else {
+          allActivities.push(act);
+        }
+      }
+    }
+
+    const totalSeconds = allActivities.reduce((sum, act) => sum + act.moving_time, 0);
+    const totalHours = Math.min(10, totalSeconds / 3600);
+
+    await pool.query(
+      `INSERT INTO user_points (user_name, week_start, points)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (user_name, week_start) DO UPDATE
+       SET points = $3, updated_at = NOW()`,
+      [user.name, weekStart, totalHours]
+    );
+
+    console.log(`🕒 ${user.name} has ${totalHours.toFixed(2)} hours logged this week.`);
+
+    await evaluateBadges(user.name, weekStart, allActivities);
+
+    res.send("✅ Synced just your data.");
+  } catch (err) {
+    console.error("❌ Error syncing Gabriel Beal only:", err.message);
+    res.status(500).send("Something went wrong.");
+  }
+});
+
+
 //TEST Badge Route
 app.get("/test-badges", async (req, res) => {
   const userName = "Test User";
