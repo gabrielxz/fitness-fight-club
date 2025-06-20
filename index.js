@@ -213,28 +213,43 @@ async function syncWeeklyPoints() {
     let page = 1;
     let hasMore = true;
 
-    while (hasMore) {
-      const response = await axios.get("https://www.strava.com/api/v3/athlete/activities", {
-        headers: { Authorization: `Bearer ${user.access_token}` },
-        params: { after: weekStartUnix, before: nowUnix, page, per_page: 30 },
-      });
-
-      const shallowActivities = response.data;
-      hasMore = shallowActivities.length === 30;
-      page++;
-
-      for (const act of shallowActivities) {
-        try {
-          const detailResponse = await axios.get(`https://www.strava.com/api/v3/activities/${act.id}`, {
-            headers: { Authorization: `Bearer ${user.access_token}` }
-          });
-          allActivities.push(detailResponse.data);
-        } catch (err) {
-          console.warn(`⚠️ Failed to fetch details for activity ${act.id}:`, err.message);
-          allActivities.push(act); // fallback to shallow activity
+    try {
+      while (hasMore) {
+        const response = await axios.get("https://www.strava.com/api/v3/athlete/activities", {
+          headers: { Authorization: `Bearer ${user.access_token}` },
+          params: { after: weekStartUnix, before: nowUnix, page, per_page: 30 },
+        });
+    
+        const shallowActivities = response.data;
+        hasMore = shallowActivities.length === 30;
+        page++;
+    
+        for (const act of shallowActivities) {
+          try {
+            const detailResponse = await axios.get(`https://www.strava.com/api/v3/activities/${act.id}`, {
+              headers: { Authorization: `Bearer ${user.access_token}` }
+            });
+            allActivities.push(detailResponse.data);
+          } catch (err) {
+            if (err.response?.status === 429) {
+              console.error(`🚫 Rate limit hit when fetching activity details for ${user.name} (activity ID: ${act.id})`);
+              throw err; // Re-throw to exit outer loop and continue to next user
+            } else {
+              console.warn(`⚠️ Failed to fetch details for activity ${act.id}:`, err.message);
+              allActivities.push(act); // fallback to shallow activity
+            }
+          }
         }
       }
+    } catch (err) {
+      if (err.response?.status === 429) {
+        console.error(`🚫 Rate limit exceeded for ${user.name}. Skipping user for now.`);
+      } else {
+        console.error(`❌ Unexpected error fetching activities for ${user.name}:`, err.message);
+      }
+      continue; // skip to next user
     }
+    
 
     const totalSeconds = allActivities.reduce((sum, act) => sum + act.moving_time, 0);
     const totalHours = Math.min(10, totalSeconds / 3600);
