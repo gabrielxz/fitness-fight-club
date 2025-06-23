@@ -205,7 +205,8 @@ async function syncWeeklyPoints() {
       }
     }
 
-    const weekStart = getWeekStart(now);
+    const localNow = now - (4 * 60 * 60 * 1000); // Adjust for Eastern Time (UTC-4)
+const weekStart = getWeekStart(localNow);
     const weekStartUnix = Math.floor(new Date(weekStart).getTime() / 1000);
     const nowUnix = Math.floor(now / 1000);
 
