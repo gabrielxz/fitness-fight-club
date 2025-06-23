@@ -43,50 +43,21 @@ async function evaluateBadges(userName, weekStart, activities) {
   let hasPhoto = false;
   let longestRunMiles = 0;
   let powerHourAchieved = false;
-  const teamSports = new Set([
-    "Badminton", "Squash", "Racquetball",
-    "Soccer", "Basketball", "Tennis", "Golf"
-  ]);
+  const teamSports = new Set(["Badminton", "Squash", "Racquetball", "Soccer", "Basketball", "Tennis", "Golf"]);
   const teamSportsPlayed = new Set();
 
   const dailyCounts = {};
 
   for (const activity of activities) {
-    const localStart = new Date(activity.start_date_local);
-    const dateKey = localStart.toISOString().split("T")[0];
-    const hour = localStart.getHours();
-    const minutes = localStart.getMinutes();
+    const [dateKey, timePart] = activity.start_date_local.split("T");
+    const [hourStr, minuteStr] = timePart.split(":");
+    const hour = parseInt(hourStr, 10);
+    const minutes = parseInt(minuteStr, 10);
+
     const distanceMiles = (activity.distance || 0) / 1609.34;
     const durationMin = activity.moving_time / 60;
     const durationHrs = activity.moving_time / 3600;
     const calories = activity.calories || 0;
-    //const kJ = activity.kilojoules || (activity.calories ? activity.calories * 4.184 : 0);
-
-    // temp logging
-    /*
-    if (userName === "Gabriel Beal") {
-      console.log(`📸 ${activity.name} (${activity.id}) photo count:`, activity.total_photo_count, "photos object:", activity.photos);
-    }
-
-    if (userName === "Samantha Perlmutter") {
-      console.log("🏋️‍♀️ Activity:", activity.name, "| Type:", activity.type, "| Duration (sec):", activity.moving_time);
-    }
-    
-    if (userName === "Gabriel Beal" && activities.length > 0) {
-      const sortedActivities = [...activities].sort((a, b) => new Date(b.start_date) - new Date(a.start_date));
-      const mostRecent = sortedActivities[0];
-      console.log("🔥 Most recent workout for Gabriel Beal:");
-      console.log("Name:", mostRecent.name);
-      console.log("Start Time:", mostRecent.start_date_local);
-      console.log("Calories:", mostRecent.calories);
-      console.log("Kilojoules:", mostRecent.kilojoules);
-    }
-*/
-//TEMP LOGGING for Mountain Goat
-if (userName === "Gabriel Beal" && activity.total_elevation_gain) {
-  console.log(`⛰ Elevation check: ${activity.name}`);
-  console.log(`  - Elevation gain: ${activity.total_elevation_gain} meters`);
-}
 
     dailyCounts[dateKey] = (dailyCounts[dateKey] || 0) + 1;
 
@@ -113,11 +84,14 @@ if (userName === "Gabriel Beal" && activity.total_elevation_gain) {
 
     if (calories >= 600 && durationMin >= 15) {
       powerHourAchieved = true;
+      console.log(`⚡ Power Hour triggered by ${userName}`);
+      console.log(`  - Activity: ${activity.name}`);
+      console.log(`  - Duration: ${durationMin.toFixed(1)} min`);
+      console.log(`  - Calories: ${calories}`);
     }
 
     if ((activity.total_photo_count || 0) > 0) hasPhoto = true;
   }
-
 
   if (Object.values(dailyCounts).some(count => count >= 3)) earnedBadges.push("Triple Dip");
   if (activities.some(a => a.total_elevation_gain > 600)) earnedBadges.push("Mountain Goat");
@@ -128,7 +102,7 @@ if (userName === "Gabriel Beal" && activity.total_elevation_gain) {
   if (activityTypes.size >= 4) earnedBadges.push("Cross-Trainer");
   if (activities.some(a => {
     const mph = (a.distance / (a.moving_time || 1)) * 2.23694;
-    return mph >= 15 && a.moving_time >= 900; // 900 seconds = 15 min
+    return mph >= 15 && a.moving_time >= 900;
   })) earnedBadges.push("Speed Demon");
   if (activities.some(a => (a.distance || 0) > 16093.4)) earnedBadges.push("Globetrotter");
   if (powerHourAchieved) earnedBadges.push("Power Hour");
@@ -151,7 +125,6 @@ if (userName === "Gabriel Beal" && activity.total_elevation_gain) {
     );
   }
 
-  // 👑 Badge Master Logic
   const masterCheck = await pool.query(
     `SELECT 1 FROM user_badges WHERE badge_name = 'Badge Master' LIMIT 1`
   );
