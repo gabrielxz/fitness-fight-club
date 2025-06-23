@@ -508,7 +508,8 @@ app.get("/", async (req, res) => {
     );
     
     // Get current weekStart
-    const weekStart = getWeekStart(Date.now());
+    const localNow = Date.now() - 4 * 60 * 60 * 1000; // Adjust for EDT
+const weekStart = getWeekStart(localNow);
     
     // Pull current week's hours
     const thisWeekResult = await pool.query(
