@@ -82,6 +82,12 @@ async function evaluateBadges(userName, weekStart, activities) {
       console.log("Kilojoules:", mostRecent.kilojoules);
     }
 */
+//TEMP LOGGING for Mountain Goat
+if (userName === "Gabriel Beal" && activity.total_elevation_gain) {
+  console.log(`⛰ Elevation check: ${activity.name}`);
+  console.log(`  - Elevation gain: ${activity.total_elevation_gain} meters`);
+}
+
     dailyCounts[dateKey] = (dailyCounts[dateKey] || 0) + 1;
 
     activityTypes.add(activity.type);
@@ -107,12 +113,6 @@ async function evaluateBadges(userName, weekStart, activities) {
 
     if (calories >= 600 && durationMin >= 15) {
       powerHourAchieved = true;
-    
-      // TEMP LOGGING
-      console.log(`⚡ Power Hour triggered by ${userName}`);
-      console.log(`  - Activity: ${activity.name}`);
-      console.log(`  - Duration: ${durationMin.toFixed(1)} min`);
-      console.log(`  - Calories: ${calories}`);
     }
 
     if ((activity.total_photo_count || 0) > 0) hasPhoto = true;
@@ -311,7 +311,8 @@ app.get("/test-sync", async (req, res) => {
 //Just to sync my info
 app.get("/test-sync-me", async (req, res) => {
   const now = Date.now();
-  const weekStart = getWeekStart(now);
+  const localNow = now - (4 * 60 * 60 * 1000); // Adjust for Eastern Time
+  const weekStart = getWeekStart(localNow);
   const weekStartUnix = Math.floor(new Date(weekStart).getTime() / 1000);
   const nowUnix = Math.floor(now / 1000);
 
@@ -398,7 +399,9 @@ app.get("/test-sync-me", async (req, res) => {
 });
 
 
+
 //TEST Badge Route
+/*
 app.get("/test-badges", async (req, res) => {
   const userName = "Test User";
   const weekStart = getWeekStart(Date.now());
@@ -497,7 +500,7 @@ app.get("/test-badges", async (req, res) => {
 
   res.send("✅ Test User added with all badges.");
 });
-
+*/
 
 // Leaderboard route
 app.get("/", async (req, res) => {
