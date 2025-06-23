@@ -178,12 +178,11 @@ async function syncWeeklyPoints() {
   const usersResult = await pool.query("SELECT name, access_token, refresh_token, expires_at FROM authorized_users");
   const users = usersResult.rows;
 
-  // Hardcoded override for Sunday June 23, 11:59:59 PM Eastern
   const now = Date.now();
-  const localNow = now - (4 * 60 * 60 * 1000); // Eastern time adjustment
+  const localNow = now - (4 * 60 * 60 * 1000); // Adjust for Eastern Time
   const weekStart = getWeekStart(localNow);
   const weekStartUnix = Math.floor(new Date(weekStart).getTime() / 1000);
-  const nowUnix = Math.floor(new Date("2025-06-23T23:59:59-04:00").getTime() / 1000); // Freeze now to Sunday night
+  const nowUnix = Math.floor(now / 1000);
 
   for (const user of users) {
     // 🔁 Refresh access token if expired
@@ -215,15 +214,41 @@ async function syncWeeklyPoints() {
     let page = 1;
     let hasMore = true;
 
-    while (hasMore) {
-      const response = await axios.get("https://www.strava.com/api/v3/athlete/activities", {
-        headers: { Authorization: `Bearer ${user.access_token}` },
-        params: { after: weekStartUnix, before: nowUnix, page, per_page: 30 },
-      });
-      const activities = response.data;
-      allActivities = allActivities.concat(activities);
-      hasMore = activities.length === 30;
-      page++;
+    try {
+      while (hasMore) {
+        const response = await axios.get("https://www.strava.com/api/v3/athlete/activities", {
+          headers: { Authorization: `Bearer ${user.access_token}` },
+          params: { after: weekStartUnix, before: nowUnix, page, per_page: 30 },
+        });
+
+        const shallowActivities = response.data;
+        hasMore = shallowActivities.length === 30;
+        page++;
+
+        for (const act of shallowActivities) {
+          try {
+            const detailResponse = await axios.get(`https://www.strava.com/api/v3/activities/${act.id}`, {
+              headers: { Authorization: `Bearer ${user.access_token}` }
+            });
+            allActivities.push(detailResponse.data);
+          } catch (err) {
+            if (err.response?.status === 429) {
+              console.error(`🚫 Rate limit hit when fetching activity details for ${user.name} (activity ID: ${act.id})`);
+              throw err;
+            } else {
+              console.warn(`⚠️ Failed to fetch details for activity ${act.id}:`, err.message);
+              allActivities.push(act);
+            }
+          }
+        }
+      }
+    } catch (err) {
+      if (err.response?.status === 429) {
+        console.error(`🚫 Rate limit exceeded for ${user.name}. Skipping user for now.`);
+      } else {
+        console.error(`❌ Unexpected error fetching activities for ${user.name}:`, err.message);
+      }
+      continue;
     }
 
     const totalSeconds = allActivities.reduce((sum, act) => sum + act.moving_time, 0);
@@ -242,6 +267,7 @@ async function syncWeeklyPoints() {
     await evaluateBadges(user.name, weekStart, allActivities);
   }
 }
+
 
 
 // Handle Strava OAuth exchange_token route
