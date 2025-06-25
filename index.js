@@ -94,7 +94,7 @@ async function evaluateBadges(userName, weekStart, activities) {
   }
 
   if (Object.values(dailyCounts).some(count => count >= 3)) earnedBadges.push("Triple Dip");
-  if (activities.some(a => a.total_elevation_gain > 600)) earnedBadges.push("Mountain Goat");
+  if (activities.some(a => a.total_elevation_gain > 303)) earnedBadges.push("Mountain Goat");
   if (longWorkout) earnedBadges.push("Endurance Beast");
   if (post9PM) earnedBadges.push("Moonlight Mover");
   if (pre630AM) earnedBadges.push("Sunrise Sprinter");
@@ -156,6 +156,13 @@ async function syncWeeklyPoints() {
   const weekStart = getWeekStart(localNow);
   const weekStartUnix = Math.floor(new Date(weekStart).getTime() / 1000);
   const nowUnix = Math.floor(now / 1000);
+
+//Bailing on sync if it's between midnight and 6am EST
+  const localHour = new Date(localNow).getUTCHours(); 
+if (localHour < 6) {
+  console.log("⏰ Skipping sync: it's between midnight and 6am Eastern.");
+  return;
+}
 
   for (const user of users) {
     // 🔁 Refresh access token if expired
