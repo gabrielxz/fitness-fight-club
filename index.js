@@ -159,7 +159,7 @@ async function syncWeeklyPoints() {
 
 //Bailing on sync if it's between midnight and 6am EST
   const localHour = new Date(localNow).getUTCHours(); 
-if (localHour < 6) {
+if (localHour < 7) {
   console.log("⏰ Skipping sync: it's between midnight and 6am Eastern.");
   return;
 }
