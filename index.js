@@ -231,7 +231,11 @@ if (localHour < 7) {
       continue;
     }
 
-    const totalSeconds = allActivities.reduce((sum, act) => sum + act.moving_time, 0);
+    const totalSeconds = allActivities.reduce((sum, act) => {
+      const duration = act.moving_time > 0 ? act.moving_time : act.elapsed_time || 0;
+      return sum + duration;
+    }, 0);
+    
     const totalHours = Math.min(10, totalSeconds / 3600);
 
     await pool.query(
