@@ -43,7 +43,16 @@ async function evaluateBadges(userName, weekStart, activities) {
   let hasPhoto = false;
   let longestRunMiles = 0;
   let powerHourAchieved = false;
-  const teamSports = new Set(["Badminton", "Pickleball", "Golf", "Squash", "Racquetball", "Soccer", "Basketball", "Tennis", "Golf"]);
+const teamSports = new Set([
+  "Badminton",
+  "Pickleball",
+  "Golf",
+  "Squash",
+  "Racquetball",
+  "Football (Soccer)",
+  "Basketball",
+  "Tennis"
+]);
   const teamSportsPlayed = new Set();
 
   const dailyCounts = {};
